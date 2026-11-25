@@ -33,7 +33,9 @@ class GerenciarAvisosUseCase:
         notificacao_service: NotificacaoPushService | None = None,
     ):
         self.repository = repository
-        self.notificacao_service = notificacao_service or NotificacaoPushService()
+        self.notificacao_service = notificacao_service or NotificacaoPushService(
+            repository.session
+        )
 
     def criar(self, titulo: str, descricao: str, autor_id: int) -> dict:
         self._validar_id(autor_id, "autor_id")
@@ -44,11 +46,6 @@ class GerenciarAvisosUseCase:
             descricao=descricao_validada,
             autor_id=autor_id,
         )
-        try:
-            self.notificacao_service.disparar_novo_aviso(aviso_criado)
-        except Exception:
-            # O disparo de push é desacoplado e não deve reverter a publicação do aviso.
-            pass
         return aviso_criado
 
     def listar(self, titulo: str | None = None) -> list[dict]:
@@ -64,22 +61,19 @@ class GerenciarAvisosUseCase:
 
     def listar_notificacoes(
         self,
+        aluno_id: int,
         apos_id: int | None = None,
         limite: int = 10,
     ) -> list[dict]:
+        self._validar_id(aluno_id, "aluno_id")
         if apos_id is not None:
             if isinstance(apos_id, bool) or not isinstance(apos_id, int) or apos_id < 0:
                 raise AvisoValidationError(
                     "apos_id",
                     "O identificador de referência deve ser um número inteiro não negativo.",
                 )
-        avisos_persistidos = (
-            []
-            if self.notificacao_service.possui_eventos_em_memoria()
-            else self.repository.listar()
-        )
-        return self.notificacao_service.listar_eventos_recentes(
-            avisos_persistidos=avisos_persistidos,
+        return self.notificacao_service.listar_para_aluno(
+            aluno_id=aluno_id,
             apos_id=apos_id,
             limite=limite,
         )

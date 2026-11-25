@@ -20,7 +20,11 @@ from src.modulos.avisos.application.use_cases.gerenciar_avisos_use_case import (
 from src.modulos.avisos.infrastructure.repositories.aviso_repository import (
     AvisoRepository,
 )
-from src.shared.auth.dependencies import require_roles, verify_any_user
+from src.shared.auth.dependencies import (
+    require_roles,
+    verify_any_user,
+    verify_student_standard_access,
+)
 from src.shared.enums.cargo_enum import CargoEnum
 from src.shared.http.validation import validation_details
 from src.shared.infrastructure.db import get_session
@@ -38,6 +42,11 @@ def _error_response(status_code: int, code: str, message: str, details=None):
 
 def _mensagem_campo_aviso(error: dict, field: str | None) -> str | None:
     """Mensagens em português específicas para os campos de aviso."""
+    if field == "apos_id" and error.get("type") in {"greater_than_equal", "greater_than"}:
+        return "O identificador de referência deve ser um número inteiro não negativo."
+    if field == "limite" and error.get("type") in {"greater_than_equal", "greater_than"}:
+        return "O limite deve ser um número inteiro de 1 a 50."
+
     if field not in {"titulo", "descricao", "conteudo"}:
         return None
 
@@ -162,10 +171,14 @@ async def listar_notificacoes_avisos(
     apos_id: int | None = Query(default=None, ge=0),
     limite: int = Query(default=10, ge=1, le=50),
     use_case: GerenciarAvisosUseCase = Depends(get_use_case),
-    _: dict = Depends(verify_any_user),
+    current_user: dict = Depends(verify_student_standard_access),
 ):
-    return use_case.listar_notificacoes(apos_id=apos_id, limite=limite)
-
+    """Notificações do aluno: só aluno aprovado com vínculo válido (decisão 6 do PO)."""
+    return use_case.listar_notificacoes(
+        aluno_id=int(current_user["current_user_id"]),
+        apos_id=apos_id,
+        limite=limite,
+    )
 
 
 @router.post(

@@ -26,7 +26,7 @@ from src.modulos.avisos.infrastructure.services.notificacao_push_service import 
     NotificacaoPushService,
 )
 from src.modulos.avisos.interface.http import aviso_routes
-from src.modulos.avisos.model.entities.aviso import AvisoORM
+from src.modulos.avisos.model.entities.aviso import AvisoORM, NotificacaoORM
 from src.modulos.usuarios.model.entities.usuario import UsuarioORM
 from src.shared.auth.dependencies import get_current_user
 from src.shared.enums.cargo_enum import CargoEnum
@@ -98,7 +98,6 @@ class AvisoUseCaseAndRepositoryTest(unittest.TestCase):
     """Testa repositório, auditoria e caso de uso de avisos com SQLite em memória."""
 
     def setUp(self):
-        NotificacaoPushService.limpar_eventos_memoria()
         self.engine = create_engine(
             "sqlite://",
             poolclass=StaticPool,
@@ -109,6 +108,7 @@ class AvisoUseCaseAndRepositoryTest(unittest.TestCase):
             tables=[
                 UsuarioORM.__table__,
                 AvisoORM.__table__,
+                NotificacaoORM.__table__,
                 LogAuditoriaORM.__table__,
             ],
         )
@@ -117,7 +117,6 @@ class AvisoUseCaseAndRepositoryTest(unittest.TestCase):
         self.use_case = GerenciarAvisosUseCase(self.repository)
 
     def tearDown(self):
-        NotificacaoPushService.limpar_eventos_memoria()
         self.session.close()
         self.engine.dispose()
 
@@ -195,29 +194,62 @@ class AvisoUseCaseAndRepositoryTest(unittest.TestCase):
             self.use_case.criar("Título válido", "  ", 1)
         self.assertEqual(ctx_desc.exception.field, "descricao")
 
-    def test_criar_aviso_dispara_notificacao_push_e_filtra_apos_id(self):
-        primeiro = self.use_case.criar(
-            titulo="Alteração de horário",
-            descricao="A saída da rota Linha 02 passa a ser às 06h30.",
-            autor_id=42,
-        )
-        segundo = self.use_case.criar(
-            titulo="Manutenção preventiva",
-            descricao="O Ônibus 2 passará por manutenção preventiva hoje à noite.",
-            autor_id=42,
-        )
-        self.use_case.notificacao_service.disparar_realocacao_onibus("07")
+    def test_busca_por_titulo_trata_curingas_como_texto(self):
+        # Issue #546: `%` e `_` são texto, e não curingas do ilike.
+        for titulo in ("Manutenção na Rota Centro", "Greve de ônibus", "Desconto de 100% no passe_livre"):
+            self.use_case.criar(titulo=titulo, descricao="Texto do aviso.", autor_id=42)
 
-        todas = self.use_case.listar_notificacoes()
-        self.assertEqual(len(todas), 3)
-        self.assertEqual(todas[0]["tipo"], "realocacao")
-        self.assertEqual(todas[0]["app_nome"], "GOUOCE")
-        self.assertEqual(todas[0]["titulo"], "Você foi realocado")
-        self.assertIn("ônibus 07", todas[0]["mensagem"])
+        self.assertEqual([a["titulo"] for a in self.use_case.listar(titulo="%")], ["Desconto de 100% no passe_livre"])
+        self.assertEqual([a["titulo"] for a in self.use_case.listar(titulo="_")], ["Desconto de 100% no passe_livre"])
+        self.assertEqual([a["titulo"] for a in self.use_case.listar(titulo="100%")], ["Desconto de 100% no passe_livre"])
+        self.assertEqual([a["titulo"] for a in self.use_case.listar(titulo="passe_")], ["Desconto de 100% no passe_livre"])
+        self.assertEqual(self.use_case.listar(titulo="xyz"), [])
+        self.assertEqual(len(self.use_case.listar(titulo="manut")), 1)
 
-        novas = self.use_case.listar_notificacoes(apos_id=primeiro["id"])
-        self.assertEqual(len(novas), 2)
-        self.assertEqual(novas[1]["aviso_id"], segundo["id"])
+    def test_publicar_aviso_grava_o_evento_de_notificacao_no_banco(self):
+        # Issue #550: o evento fica no banco, e não numa fila em memória do processo.
+        primeiro = self.use_case.criar(titulo="Alteração de horário", descricao="A saída passa a ser às 06h30.", autor_id=42)
+        segundo = self.use_case.criar(titulo="Manutenção preventiva", descricao="O Ônibus 2 fica parado hoje.", autor_id=42)
+
+        eventos = self.session.query(NotificacaoORM).order_by(NotificacaoORM.id).all()
+        self.assertEqual([(e.tipo, e.aviso_id, e.destinatario_id) for e in eventos], [("aviso", primeiro["id"], None), ("aviso", segundo["id"], None)])
+
+        # Um serviço novo (outro processo, depois de um reinício) enxerga os mesmos eventos.
+        outro_servico = NotificacaoPushService(self.session)
+        lista = outro_servico.listar_para_aluno(aluno_id=7)
+        self.assertEqual([e["aviso_id"] for e in lista], [segundo["id"], primeiro["id"]])
+        self.assertEqual(lista[0]["app_nome"], "GOUOCE")
+        self.assertEqual(lista[0]["titulo"], "Manutenção preventiva")
+        self.assertEqual(lista[0]["mensagem"], "O Ônibus 2 fica parado hoje.")
+
+    def test_cursor_unico_entrega_avisos_depois_de_uma_realocacao(self):
+        # Issue #549: o cursor passa por avisos e realocações sem esconder os avisos novos.
+        self.use_case.criar(titulo="Aviso antes", descricao="Texto antes.", autor_id=42)
+        self.use_case.notificacao_service.registrar_realocacao(aluno_id=7, numero_onibus="07")
+        self.session.commit()
+
+        vistos = self.use_case.listar_notificacoes(aluno_id=7)
+        cursor = max(e["id"] for e in vistos)
+        self.assertEqual({e["tipo"] for e in vistos}, {"aviso", "realocacao"})
+
+        novo = self.use_case.criar(titulo="Aviso depois", descricao="Texto depois.", autor_id=42)
+        entregues = self.use_case.listar_notificacoes(aluno_id=7, apos_id=cursor)
+        self.assertEqual([e["aviso_id"] for e in entregues], [novo["id"]])
+
+    def test_realocacao_e_entregue_so_ao_aluno_afetado(self):
+        # HU-024 / decisão 4: só o aluno afetado recebe a notificação de realocação.
+        self.use_case.notificacao_service.registrar_realocacao(aluno_id=7, numero_onibus="07")
+        self.session.commit()
+
+        do_afetado = self.use_case.listar_notificacoes(aluno_id=7)
+        de_outro = self.use_case.listar_notificacoes(aluno_id=8)
+        self.assertEqual([e["titulo"] for e in do_afetado], ["Você foi realocado"])
+        self.assertIn("ônibus 07", do_afetado[0]["mensagem"])
+        self.assertEqual(de_outro, [])
+
+    def test_limite_e_cursor_invalidos_sao_recusados(self):
+        with self.assertRaises(AvisoValidationError):
+            self.use_case.listar_notificacoes(aluno_id=7, apos_id=-1)
 
 
 class AvisoRoutesTest(unittest.IsolatedAsyncioTestCase):
@@ -234,6 +266,7 @@ class AvisoRoutesTest(unittest.IsolatedAsyncioTestCase):
             tables=[
                 UsuarioORM.__table__,
                 AvisoORM.__table__,
+                NotificacaoORM.__table__,
                 LogAuditoriaORM.__table__,
             ],
         )
@@ -376,6 +409,43 @@ class AvisoRoutesTest(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(post_resp.status_code, 403)
         self.assertEqual(post_resp.json()["error"]["code"], "FORBIDDEN")
+
+
+    async def test_notificacoes_so_para_aluno_aprovado_com_vinculo_valido(self):
+        # Issue #548 / decisão 6: pendente, reprovado, vínculo vencido, representante e administrador não recebem.
+        await asgi_request(self.app, "POST", "/avisos", {"titulo": "Aviso Oficial", "descricao": "Comunicado importante."})
+
+        def contexto(**extra):
+            base = self._student_context()
+            base.update(extra)
+            return base
+
+        casos = {
+            "aluno aprovado": (lambda: contexto(current_status="ativado"), 200),
+            "aluno pendente": (lambda: contexto(current_status="pendente"), 403),
+            "aluno reprovado": (lambda: contexto(current_status="rejeitado"), 403),
+            "aluno com vínculo vencido": (lambda: contexto(access_expired=True), 403),
+            "administrador": (self._admin_context, 403),
+        }
+        for nome, (contexto_fn, esperado) in casos.items():
+            with self.subTest(perfil=nome):
+                self.app.dependency_overrides[get_current_user] = contexto_fn
+                resposta = await asgi_request(self.app, "GET", "/avisos/notificacoes")
+                self.assertEqual(resposta.status_code, esperado)
+
+    async def test_parametros_invalidos_das_notificacoes_tem_mensagem_em_portugues(self):
+        # Issue #549: as mensagens de apos_id e limite ficam em português.
+        self.app.dependency_overrides[get_current_user] = self._student_context
+        esperadas = {
+            "/avisos/notificacoes?apos_id=-1": "O identificador de referência deve ser um número inteiro não negativo.",
+            "/avisos/notificacoes?limite=0": "O limite deve ser um número inteiro de 1 a 50.",
+        }
+        for caminho, mensagem in esperadas.items():
+            with self.subTest(caminho=caminho):
+                resposta = await asgi_request(self.app, "GET", caminho)
+                self.assertEqual(resposta.status_code, 422)
+                detalhes = resposta.json()["error"]["details"]
+                self.assertEqual(detalhes[0]["message"], mensagem)
 
 
 if __name__ == "__main__":

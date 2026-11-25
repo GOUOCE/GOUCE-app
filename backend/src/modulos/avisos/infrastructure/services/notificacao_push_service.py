@@ -1,128 +1,88 @@
-"""Serviço desacoplado de disparo de notificações push para o Mural de Avisos (HU-024)."""
+"""Notificações do aluno (HU-024), guardadas no banco.
 
-from collections import deque
-from datetime import datetime, timezone
-from threading import Lock
+Antes os eventos ficavam numa fila em memória do processo (perdida no reinício e diferente
+em cada processo) e o cursor misturava ids de aviso e de realocação. Agora cada evento é uma
+linha de `notificacao`, com `id` único e crescente para todos os tipos.
+"""
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from src.modulos.avisos.model.entities.aviso import NotificacaoORM
 
 APP_NOME_NOTIFICACAO = "GOUOCE"
-
-
-def _normalizar_data_utc(valor: datetime | None) -> datetime:
-    if valor is None:
-        return datetime.now(timezone.utc)
-    if valor.tzinfo is None:
-        return valor.replace(tzinfo=timezone.utc)
-    return valor
-
+TIPO_AVISO = "aviso"
+TIPO_REALOCACAO = "realocacao"
+LIMITE_MIN, LIMITE_MAX = 1, 50
 
 
 class NotificacaoPushService:
-    """Gerencia o disparo e o buffer de eventos de notificação push (Seção 5.5 da Arquitetura)."""
+    """Registra e consulta os eventos de notificação no PostgreSQL."""
 
-    _lock = Lock()
-    _eventos: deque[dict] = deque(maxlen=100)
-    _sequencia_id: int = 1_000_000
+    def __init__(self, session: Session):
+        self.session = session
 
-    def disparar_novo_aviso(self, aviso: dict) -> dict:
-        """Registra e dispara uma notificação push a partir de um aviso recém-publicado."""
-        aviso_id = int(aviso["id"])
-        evento = {
-            "id": aviso_id,
-            "tipo": "aviso",
-            "app_nome": APP_NOME_NOTIFICACAO,
-            "titulo": str(aviso["titulo"]),
-            "mensagem": str(aviso["descricao"]),
-            "aviso_id": aviso_id,
-            "data_criacao": _normalizar_data_utc(aviso.get("data_criacao")),
-        }
-        with self._lock:
-            self._eventos.appendleft(evento)
+    def registrar_aviso(self, aviso_id: int, titulo: str, descricao: str) -> NotificacaoORM:
+        """Cria o evento de um aviso recém-publicado, na mesma transação do aviso."""
+        evento = NotificacaoORM(
+            tipo=TIPO_AVISO,
+            aviso_id=aviso_id,
+            destinatario_id=None,
+            titulo=titulo,
+            mensagem=descricao,
+        )
+        self.session.add(evento)
         return evento
 
-    def disparar_realocacao_onibus(
+    def registrar_realocacao(
         self,
+        aluno_id: int,
         numero_onibus: str,
         titulo: str = "Você foi realocado",
-    ) -> dict:
-        """Registra uma notificação push de realocação de ônibus (HU-024)."""
-        with self._lock:
-            NotificacaoPushService._sequencia_id += 1
-            evento_id = NotificacaoPushService._sequencia_id
-            evento = {
-                "id": evento_id,
-                "tipo": "realocacao",
-                "app_nome": APP_NOME_NOTIFICACAO,
-                "titulo": titulo.strip() or "Você foi realocado",
-                "mensagem": f"Seu ônibus para hoje é o ônibus {numero_onibus.strip()}. Toque para ver os detalhes.",
-                "aviso_id": None,
-                "data_criacao": datetime.now(timezone.utc),
-            }
-            self._eventos.appendleft(evento)
+    ) -> NotificacaoORM:
+        """Cria o evento de realocação, visível só para o aluno afetado."""
+        evento = NotificacaoORM(
+            tipo=TIPO_REALOCACAO,
+            aviso_id=None,
+            destinatario_id=aluno_id,
+            titulo=titulo.strip() or "Você foi realocado",
+            mensagem=(
+                f"Seu ônibus para hoje é o ônibus {numero_onibus.strip()}. "
+                "Toque para ver os detalhes."
+            ),
+        )
+        self.session.add(evento)
         return evento
 
-    def listar_eventos_recentes(
+    def listar_para_aluno(
         self,
-        avisos_persistidos: list[dict],
+        aluno_id: int,
         apos_id: int | None = None,
         limite: int = 10,
     ) -> list[dict]:
-        """Combina eventos em memória com avisos persistidos no banco, ordenados do mais recente."""
-        por_chave: dict[tuple[str, int], dict] = {}
-
-        with self._lock:
-            eventos_memoria = list(self._eventos)
-
-        for evento in eventos_memoria:
-            chave = (evento["tipo"], int(evento["id"]))
-            por_chave[chave] = evento
-
-        for aviso in avisos_persistidos:
-            aviso_id = int(aviso["id"])
-            chave = ("aviso", aviso_id)
-            if chave not in por_chave:
-                evento_persistido = {
-                    "id": aviso_id,
-                    "tipo": "aviso",
-                    "app_nome": APP_NOME_NOTIFICACAO,
-                    "titulo": str(aviso["titulo"]),
-                    "mensagem": str(aviso["descricao"]),
-                    "aviso_id": aviso_id,
-                    "data_criacao": _normalizar_data_utc(aviso.get("data_criacao")),
-                }
-                por_chave[chave] = evento_persistido
-                with self._lock:
-                    if not any(
-                        e["tipo"] == "aviso" and int(e["id"]) == aviso_id
-                        for e in self._eventos
-                    ):
-                        self._eventos.append(evento_persistido)
-
-        itens = list(por_chave.values())
-        if apos_id is not None:
-            itens = [
-                item
-                for item in itens
-                if (item["tipo"] == "aviso" and int(item["id"]) > apos_id)
-                or (item["tipo"] != "aviso" and int(item["id"]) > apos_id)
-            ]
-
-        itens.sort(
-            key=lambda item: (
-                _normalizar_data_utc(item.get("data_criacao")),
-                int(item["id"]),
-            ),
-            reverse=True,
+        """Eventos do mais recente ao mais antigo: avisos (para todos) e realocações do aluno."""
+        query = self.session.query(NotificacaoORM).filter(
+            or_(
+                NotificacaoORM.destinatario_id.is_(None),
+                NotificacaoORM.destinatario_id == aluno_id,
+            )
         )
-        return itens[: max(1, min(limite, 50))]
+        if apos_id is not None:
+            query = query.filter(NotificacaoORM.id > apos_id)
+        itens = (
+            query.order_by(NotificacaoORM.id.desc())
+            .limit(max(LIMITE_MIN, min(limite, LIMITE_MAX)))
+            .all()
+        )
+        return [self._serializar(item) for item in itens]
 
-    def possui_eventos_em_memoria(self) -> bool:
-        """Indica se o buffer em memória já está aquecido, evitando queries desnecessárias ao banco."""
-        with self._lock:
-            return len(self._eventos) > 0
-
-    @classmethod
-    def limpar_eventos_memoria(cls) -> None:
-        """Utilitário para isolamento em testes automatizados."""
-        with cls._lock:
-            cls._eventos.clear()
-            cls._sequencia_id = 1_000_000
+    @staticmethod
+    def _serializar(evento: NotificacaoORM) -> dict:
+        return {
+            "id": evento.id,
+            "tipo": evento.tipo,
+            "app_nome": APP_NOME_NOTIFICACAO,
+            "titulo": evento.titulo,
+            "mensagem": evento.mensagem,
+            "aviso_id": evento.aviso_id,
+            "data_criacao": evento.data_criacao,
+        }

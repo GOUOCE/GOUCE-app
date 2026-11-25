@@ -2,6 +2,9 @@
 
 from sqlalchemy.orm import Session
 
+from src.modulos.avisos.infrastructure.services.notificacao_push_service import (
+    NotificacaoPushService,
+)
 from src.modulos.avisos.model.entities.aviso import AvisoORM
 from src.shared.infrastructure.audit_model import LogAuditoriaORM
 
@@ -31,6 +34,12 @@ class AvisoRepository:
                 valor_anterior=None,
                 valor_novo=titulo_limpo,
             )
+            # O evento de notificação nasce junto com o aviso, no banco (HU-024).
+            NotificacaoPushService(self.session).registrar_aviso(
+                aviso_id=aviso.id,
+                titulo=titulo_limpo,
+                descricao=descricao_limpa,
+            )
             self.session.commit()
             self.session.refresh(aviso)
             return self._serializar(aviso)
@@ -44,7 +53,11 @@ class AvisoRepository:
 
         termo = titulo.strip() if isinstance(titulo, str) else ""
         if termo:
-            query = query.filter(AvisoORM.titulo.ilike(f"%{termo}%"))
+            # `%`, `_` e `\\` na busca valem como texto, e não como curingas do ilike.
+            termo_escapado = (
+                termo.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            )
+            query = query.filter(AvisoORM.titulo.ilike(f"%{termo_escapado}%", escape="\\"))
 
         avisos = query.order_by(
             AvisoORM.data_criacao.desc(),
