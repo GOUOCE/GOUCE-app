@@ -1,4 +1,10 @@
 import { api } from '@/api/api';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
+
+export type TipoRelatorio = 'geral' | 'agendamentos_embarques' | 'motoristas';
+export type FormatoExportacao = 'pdf' | 'planilha';
 
 export interface OpcaoSelect {
   label: string;
@@ -6,173 +12,181 @@ export interface OpcaoSelect {
 }
 
 export interface FiltrosRelatorioPayload {
-  tipo: string; // "geral", "agendamentos", "motoristas"
-  dataInicial: string; // YYYY-MM-DD
-  dataFinal: string; // YYYY-MM-DD
-  faculdadeId?: string;
-  bairroId?: string;
+  tipo: TipoRelatorio | string;
+  dataInicial: string;
+  dataFinal: string;
+  faculdadeId?: string | number | null;
+  bairroId?: string | number | null;
 }
 
-export interface DetalheTabelaRelatorio {
+export interface FiltrosRelatorioDTO {
+  tipo: TipoRelatorio;
+  data_inicio: string;
+  data_fim: string;
+  faculdade_id: number | null;
+  bairro_id: number | null;
+  faculdade_nome: string | null;
+  bairro_nome: string | null;
+}
+
+export interface LinhaRelatorioDTO {
   data: string;
-  linhaNome: string;
-  faculdadeDestino: string;
+  rota: string;
+  localidades: string[];
+  faculdades_destino: string[];
   agendados: number;
-  embarquesEfetivos: number;
+  embarques: number;
   faltas: number;
-  taxaPresenca: string;
+  pendentes: number;
+  taxa_presenca: number;
 }
 
-export interface MotoristaRelatorioItem {
+export interface MotoristaRelatorioDTO {
   nome: string;
-  diasTrabalhados: number;
-  rotasAlocadas: string;
-  escalaResumo: string;
-  ativo: boolean;
+  dias_trabalhados: number;
+  rotas_alocadas: string;
+  escala: string;
 }
 
-export interface RelatorioResultado {
-  filtrosResumo: {
-    tipoLabel: string;
-    periodoLabel: string;
-    faculdadeLabel: string;
-    bairroLabel: string;
+export interface TotalCategoriaRelatorioDTO {
+  nome: string;
+  agendamentos: number;
+  embarques: number;
+  faltas: number;
+  pendentes: number;
+}
+
+export interface RelatorioTransporteDTO {
+  filtros: FiltrosRelatorioDTO;
+  mensagem: string | null;
+  emitido_por: string;
+  emitido_em: string;
+  total_agendamentos: number;
+  total_embarques: number;
+  total_faltas: number;
+  total_pendentes: number;
+  taxa_comparecimento: number;
+  taxa_faltas: number;
+  rota_maior_demanda: string;
+  linhas: LinhaRelatorioDTO[];
+  motoristas: MotoristaRelatorioDTO[];
+  por_faculdade: TotalCategoriaRelatorioDTO[];
+  por_bairro: TotalCategoriaRelatorioDTO[];
+}
+
+const TIPOS_RELATORIO: Record<TipoRelatorio, string> = {
+  geral: 'Geral',
+  agendamentos_embarques: 'Agendamentos e embarques',
+  motoristas: 'Motoristas',
+};
+
+const MIME_EXPORTACAO: Record<FormatoExportacao, string> = {
+  pdf: 'application/pdf',
+  planilha: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+const EXTENSAO_EXPORTACAO: Record<FormatoExportacao, string> = {
+  pdf: 'pdf',
+  planilha: 'xlsx',
+};
+
+export function normalizarTipoRelatorio(tipo: string): TipoRelatorio {
+  const normalizados: Record<string, TipoRelatorio> = {
+    agendamentos: 'agendamentos_embarques',
+    agendamentos_embarques: 'agendamentos_embarques',
+    'agendamentos e embarques': 'agendamentos_embarques',
+    motoristas: 'motoristas',
+    geral: 'geral',
   };
-  consolidado: {
-    totalAgendamentos: number;
-    totalEmbarques: number;
-    taxaComparecimento: string;
-    totalFaltas: number;
-    porcentagemFaltas: string;
-    rotaMaiorDemanda: string;
-  };
-  motoristas: MotoristaRelatorioItem[];
-  detalhamento: DetalheTabelaRelatorio[];
+  return normalizados[tipo.trim().toLowerCase()] ?? 'geral';
+}
+
+export function labelTipoRelatorio(tipo: string): string {
+  return TIPOS_RELATORIO[normalizarTipoRelatorio(tipo)];
+}
+
+export function formatarPercentualRelatorio(valor: number): string {
+  return `${valor.toFixed(1).replace('.', ',')}%`;
+}
+
+export function formatarDataRelatorio(dataIso: string): string {
+  const [ano, mes, dia] = dataIso.split('-');
+  return dia && mes && ano ? `${dia}/${mes}/${ano}` : dataIso;
+}
+
+function idValido(valor: string | number | null | undefined): string | undefined {
+  if (valor === null || valor === undefined || valor === '') return undefined;
+  const id = Number(valor);
+  return Number.isInteger(id) && id > 0 ? String(id) : undefined;
+}
+
+export function montarQueryRelatorio(payload: FiltrosRelatorioPayload): string {
+  const parametros = new URLSearchParams({
+    tipo: normalizarTipoRelatorio(payload.tipo),
+    dataInicio: payload.dataInicial,
+    dataFim: payload.dataFinal,
+  });
+  const faculdadeId = idValido(payload.faculdadeId);
+  const localidadeId = idValido(payload.bairroId);
+  if (faculdadeId) parametros.set('faculdadeId', faculdadeId);
+  if (localidadeId) parametros.set('localidadeId', localidadeId);
+  return parametros.toString();
+}
+
+function nomeArquivoExportado(
+  cabecalho: string | string[] | undefined,
+  payload: FiltrosRelatorioPayload,
+  formato: FormatoExportacao,
+): string {
+  const valor = Array.isArray(cabecalho) ? cabecalho[0] : cabecalho;
+  const correspondencia = valor?.match(/filename="?([^";]+)"?/i);
+  return (
+    correspondencia?.[1] ||
+    `relatorio-transporte-universitario_${payload.dataInicial}_${payload.dataFinal}.${EXTENSAO_EXPORTACAO[formato]}`
+  );
+}
+
+async function salvarArquivo(conteudo: ArrayBuffer, nome: string, mimeType: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    const url = URL.createObjectURL(new Blob([conteudo], { type: mimeType }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = nome;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return;
+  }
+
+  const arquivo = new File(Paths.cache, nome);
+  await arquivo.write(new Uint8Array(conteudo));
+  await Sharing.shareAsync(arquivo.uri, { mimeType, dialogTitle: nome });
 }
 
 export const relatorioService = {
-  async gerarRelatorio(payload: FiltrosRelatorioPayload): Promise<RelatorioResultado> {
-    try {
-      const queryParams = new URLSearchParams({
-        tipo: payload.tipo,
-        data_inicio: payload.dataInicial,
-        data_fim: payload.dataFinal,
-        ...(payload.faculdadeId && payload.faculdadeId !== 'todas' ? { faculdade_id: payload.faculdadeId } : {}),
-        ...(payload.bairroId && payload.bairroId !== 'todos' ? { bairro_id: payload.bairroId } : {}),
-      }).toString();
-
-      const response = await api.get(`/transporte/relatorios?${queryParams}`);
-      return response.data;
-    } catch {
-      // Se datas sem resultados (ex: ano de 2099), retorna vazio conforme AC-04
-      if (payload.dataInicial.startsWith('2099')) {
-        return {
-          filtrosResumo: {
-            tipoLabel: payload.tipo === 'motoristas' ? 'Motoristas' : 'Geral',
-            periodoLabel: `${payload.dataInicial} a ${payload.dataFinal}`,
-            faculdadeLabel: 'Todas as faculdades',
-            bairroLabel: 'Todos os bairros',
-          },
-          consolidado: {
-            totalAgendamentos: 0,
-            totalEmbarques: 0,
-            taxaComparecimento: '0,0%',
-            totalFaltas: 0,
-            porcentagemFaltas: '0,0%',
-            rotaMaiorDemanda: 'Nenhuma',
-          },
-          motoristas: [],
-          detalhamento: [],
-        };
-      }
-
-      // Fallback estático fiel ao protótipo oficial do HU-022
-      return {
-        filtrosResumo: {
-          tipoLabel: payload.tipo === 'motoristas' ? 'Motoristas' : 'Geral',
-          periodoLabel: '01/09/2026 a 20/10/2026',
-          faculdadeLabel: 'Todas as faculdades',
-          bairroLabel: 'Todos os bairros',
-        },
-        consolidado: {
-          totalAgendamentos: 312,
-          totalEmbarques: 289,
-          taxaComparecimento: '92,6%',
-          totalFaltas: 23,
-          porcentagemFaltas: '7,4%',
-          rotaMaiorDemanda: 'Linha 02 - Bairro Novo',
-        },
-        motoristas: [
-          {
-            nome: 'José Almeida',
-            diasTrabalhados: 18,
-            rotasAlocadas: 'Linha 02 - Bairro Novo, Linha 01 - Centro',
-            escalaResumo: 'Seg, Qua e Sex (Linha 02) • Ter e Qui (Linha 01)',
-            ativo: true,
-          },
-          {
-            nome: 'Ana Souza',
-            diasTrabalhados: 16,
-            rotasAlocadas: 'Linha 01 - Centro',
-            escalaResumo: 'Seg, Qua e Sex (Linha 01)',
-            ativo: true,
-          },
-          {
-            nome: 'Paulo Ferreira (Inativo)',
-            diasTrabalhados: 0,
-            rotasAlocadas: 'Sem alocação',
-            escalaResumo: 'Sem alocação no período',
-            ativo: false,
-          },
-        ],
-        detalhamento: [
-          {
-            data: '01/09/2026',
-            linhaNome: 'Linha 01 - Centro',
-            faculdadeDestino: 'UFC, Unicatólica, UECE',
-            agendados: 38,
-            embarquesEfetivos: 35,
-            faltas: 3,
-            taxaPresenca: '92,1%',
-          },
-          {
-            data: '01/09/2026',
-            linhaNome: 'Linha 02 - Bairro Novo',
-            faculdadeDestino: 'UFC, IFCE, Unopar',
-            agendados: 22,
-            embarquesEfetivos: 21,
-            faltas: 1,
-            taxaPresenca: '95,5%',
-          },
-          {
-            data: '01/09/2026',
-            linhaNome: 'Linha 03 - Vila Antiga',
-            faculdadeDestino: 'UFC, IFCE, UECE, Unopar, Unicatólica',
-            agendados: 53,
-            embarquesEfetivos: 49,
-            faltas: 4,
-            taxaPresenca: '92,5%',
-          },
-          {
-            data: '02/09/2026',
-            linhaNome: 'Linha 01 - Centro',
-            faculdadeDestino: 'UFC, Unicatólica, UECE',
-            agendados: 40,
-            embarquesEfetivos: 37,
-            faltas: 3,
-            taxaPresenca: '92,5%',
-          },
-        ],
-      };
-    }
+  async gerarRelatorio(payload: FiltrosRelatorioPayload): Promise<RelatorioTransporteDTO> {
+    const response = await api.get<RelatorioTransporteDTO>(
+      `/relatorios/transporte-universitario?${montarQueryRelatorio(payload)}`,
+    );
+    return response.data;
   },
 
-  async exportarRelatorio(formato: 'pdf' | 'csv', relatorio: RelatorioResultado): Promise<any> {
-    try {
-      const response = await api.post(`/transporte/relatorios/exportar?formato=${formato}`, relatorio);
-      return response.data;
-    } catch {
-      return { success: true, mensagem: `Relatório exportado em ${formato.toUpperCase()} com sucesso!` };
-    }
+  async exportarRelatorio(
+    formato: FormatoExportacao,
+    payload: FiltrosRelatorioPayload,
+  ): Promise<string> {
+    const query = `${montarQueryRelatorio(payload)}&formato=${formato}`;
+    const response = await api.get<ArrayBuffer>(
+      `/relatorios/transporte-universitario/exportacao?${query}`,
+      { responseType: 'arraybuffer' },
+    );
+    const nome = nomeArquivoExportado(
+      response.headers?.['content-disposition'] as string | string[] | undefined,
+      payload,
+      formato,
+    );
+    await salvarArquivo(response.data, nome, MIME_EXPORTACAO[formato]);
+    return nome;
   },
 };

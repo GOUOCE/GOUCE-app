@@ -1,13 +1,32 @@
-import { describe, it, expect, jest, beforeEach } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Platform } from 'react-native';
 
-const mockGet = jest.fn<(url: string) => Promise<any>>();
-const mockPost = jest.fn<(url: string, body?: any) => Promise<any>>();
+const mockGet = jest.fn<(url: string, config?: unknown) => Promise<any>>();
+const mockFileWrite = jest.fn<() => Promise<void>>();
+const mockShareAsync = jest.fn<() => Promise<string>>();
 
 jest.mock('@/api/api', () => ({
   api: {
-    get: (url: string) => mockGet(url),
-    post: (url: string, body?: any) => mockPost(url, body),
+    get: (url: string, config?: unknown) =>
+      config === undefined ? mockGet(url) : mockGet(url, config),
   },
+}));
+
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: 'file://cache/' },
+  File: class {
+    readonly uri: string;
+
+    constructor(...partes: string[]) {
+      this.uri = `file://cache/${partes[partes.length - 1]}`;
+    }
+
+    write = (...args: unknown[]) => mockFileWrite(...(args as []));
+  },
+}));
+
+jest.mock('expo-sharing', () => ({
+  shareAsync: (...args: unknown[]) => mockShareAsync(...(args as [])),
 }));
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -18,115 +37,222 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   multiRemove: jest.fn(),
 }));
 
-import { relatorioService } from '../relatorioService';
+import {
+  RelatorioTransporteDTO,
+  normalizarTipoRelatorio,
+  relatorioService,
+} from '../relatorioService';
 
-describe('ÉPICO EP-006 / HU-022 - BDD: Relatórios Quantitativos de Transporte Universitário', () => {
+Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
+
+const relatorioVazio: RelatorioTransporteDTO = {
+  filtros: {
+    tipo: 'agendamentos_embarques',
+    data_inicio: '2026-11-01',
+    data_fim: '2026-11-05',
+    faculdade_id: null,
+    bairro_id: null,
+    faculdade_nome: null,
+    bairro_nome: null,
+  },
+  mensagem: 'Nenhum dado encontrado para os filtros informados.',
+  emitido_por: 'Administrador',
+  emitido_em: '2026-11-26',
+  total_agendamentos: 0,
+  total_embarques: 0,
+  total_faltas: 0,
+  total_pendentes: 0,
+  taxa_comparecimento: 0,
+  taxa_faltas: 0,
+  rota_maior_demanda: 'Sem rota',
+  linhas: [],
+  motoristas: [],
+  por_faculdade: [],
+  por_bairro: [],
+};
+
+const relatorioAgendamentos: RelatorioTransporteDTO = {
+  ...relatorioVazio,
+  filtros: {
+    ...relatorioVazio.filtros,
+    data_inicio: '2026-11-16',
+    data_fim: '2026-11-20',
+    faculdade_id: 1,
+    bairro_id: 2,
+    faculdade_nome: 'UFC',
+    bairro_nome: 'Centro',
+  },
+  mensagem: null,
+  total_agendamentos: 10,
+  total_embarques: 8,
+  total_faltas: 1,
+  total_pendentes: 1,
+  taxa_comparecimento: 80,
+  taxa_faltas: 10,
+  rota_maior_demanda: 'Rota Centro - UFC',
+  linhas: [
+    {
+      data: '2026-11-17',
+      rota: 'Rota Centro - UFC',
+      localidades: ['Centro'],
+      faculdades_destino: ['UFC'],
+      agendados: 10,
+      embarques: 8,
+      faltas: 1,
+      pendentes: 1,
+      taxa_presenca: 80,
+    },
+  ],
+  por_faculdade: [
+    { nome: 'UFC', agendamentos: 10, embarques: 8, faltas: 1, pendentes: 1 },
+  ],
+  por_bairro: [
+    { nome: 'Centro', agendamentos: 10, embarques: 8, faltas: 1, pendentes: 1 },
+  ],
+};
+
+describe('HU-022 - integração com a API real de relatórios', () => {
   beforeEach(() => {
     mockGet.mockReset();
-    mockPost.mockReset();
+    mockFileWrite.mockReset();
+    mockShareAsync.mockReset();
+    mockFileWrite.mockResolvedValue(undefined);
+    mockShareAsync.mockResolvedValue('arquivo compartilhado');
   });
 
-  // =========================================================================
-  // AC-01, AC-02 & AC-09: Filtragem e consolidação numérica com taxa de comparecimento
-  // =========================================================================
+  it('normaliza os tipos do BDD para os valores aceitos pela API', () => {
+    expect(normalizarTipoRelatorio('Agendamentos e embarques')).toBe('agendamentos_embarques');
+    expect(normalizarTipoRelatorio('Motoristas')).toBe('motoristas');
+  });
 
-  describe('Cenário: Geração de Relatório Consolidado (AC-01, AC-02, AC-09)', () => {
-    it('deve consultar a API com os filtros de data, faculdade e bairro e calcular a taxa de comparecimento (embarques ÷ agendados * 100)', async () => {
-      const mockRelatorio = {
-        filtrosResumo: {
-          tipoLabel: 'Geral',
-          periodoLabel: '01/09/2026 a 20/10/2026',
-          faculdadeLabel: 'UFC - Campus Quixadá',
-          bairroLabel: 'Centro',
+  it('AC-01/02/09 consulta o backend com filtros camelCase e preserva totais e taxa', async () => {
+    mockGet.mockResolvedValueOnce({ data: relatorioAgendamentos });
+
+    const resultado = await relatorioService.gerarRelatorio({
+      tipo: 'agendamentos_embarques',
+      dataInicial: '2026-11-16',
+      dataFinal: '2026-11-20',
+      faculdadeId: '1',
+      bairroId: '2',
+    });
+
+    expect(mockGet).toHaveBeenCalledWith(
+      '/relatorios/transporte-universitario?tipo=agendamentos_embarques&dataInicio=2026-11-16&dataFim=2026-11-20&faculdadeId=1&localidadeId=2',
+    );
+    expect(resultado.total_agendamentos).toBe(10);
+    expect(resultado.total_embarques).toBe(8);
+    expect(resultado.taxa_comparecimento).toBe(80);
+    expect(resultado.linhas[0]).toMatchObject({
+      rota: 'Rota Centro - UFC',
+      localidades: ['Centro'],
+      faculdades_destino: ['UFC'],
+    });
+  });
+
+  it('AC-07/08 preserva dias trabalhados e escala devolvidos pelo backend', async () => {
+    const relatorioMotoristas: RelatorioTransporteDTO = {
+      ...relatorioVazio,
+      filtros: { ...relatorioVazio.filtros, tipo: 'motoristas' },
+      mensagem: null,
+      motoristas: [
+        {
+          nome: 'Carlos Silva',
+          dias_trabalhados: 3,
+          rotas_alocadas: 'Rota Centro - UFC, Rota Campo Velho - UFC',
+          escala: 'Seg, Ter e Sáb (Rota Centro - UFC) • Sex (Rota Campo Velho - UFC)',
         },
-        consolidado: {
-          totalAgendamentos: 312,
-          totalEmbarques: 289,
-          taxaComparecimento: '92,6%',
-          totalFaltas: 23,
-          porcentagemFaltas: '7,4%',
-          rotaMaiorDemanda: 'Linha 02 - Bairro Novo',
-        },
-        motoristas: [],
-        detalhamento: [],
-      };
-      mockGet.mockResolvedValueOnce({ data: mockRelatorio });
+      ],
+    };
+    mockGet.mockResolvedValueOnce({ data: relatorioMotoristas });
 
-      const payload = {
+    const resultado = await relatorioService.gerarRelatorio({
+      tipo: 'motoristas',
+      dataInicial: '2026-11-16',
+      dataFinal: '2026-11-20',
+    });
+
+    expect(resultado.motoristas[0].dias_trabalhados).toBe(3);
+    expect(resultado.motoristas[0].escala).toContain('Rota Centro - UFC');
+    expect(mockGet).toHaveBeenCalledWith(
+      '/relatorios/transporte-universitario?tipo=motoristas&dataInicio=2026-11-16&dataFim=2026-11-20',
+    );
+  });
+
+  it('FA-001 mantém a mensagem e os totais zerados devolvidos pela API', async () => {
+    mockGet.mockResolvedValueOnce({ data: relatorioVazio });
+
+    const resultado = await relatorioService.gerarRelatorio({
+      tipo: 'agendamentos_embarques',
+      dataInicial: '2026-11-01',
+      dataFinal: '2026-11-05',
+    });
+
+    expect(resultado.mensagem).toBe('Nenhum dado encontrado para os filtros informados.');
+    expect(resultado.total_agendamentos).toBe(0);
+    expect(resultado.linhas).toEqual([]);
+  });
+
+  it('FA-002 propaga o erro 422 da API em vez de usar fallback', async () => {
+    const erro = new Error('Período inválido');
+    mockGet.mockRejectedValueOnce(erro);
+
+    await expect(
+      relatorioService.gerarRelatorio({
         tipo: 'geral',
-        dataInicial: '2026-09-01',
-        dataFinal: '2026-10-20',
-        faculdadeId: '1',
-        bairroId: '1',
-      };
-
-      const resultado = await relatorioService.gerarRelatorio(payload);
-      expect(resultado.consolidado.totalAgendamentos).toBe(312);
-      expect(resultado.consolidado.taxaComparecimento).toBe('92,6%');
-      expect(mockGet).toHaveBeenCalledWith('/transporte/relatorios?tipo=geral&data_inicio=2026-09-01&data_fim=2026-10-20&faculdade_id=1&bairro_id=1');
-    });
+        dataInicial: '2026-11-20',
+        dataFinal: '2026-11-16',
+      }),
+    ).rejects.toBe(erro);
   });
 
-  // =========================================================================
-  // AC-04 / FA-001: Filtro sem resultados
-  // =========================================================================
-
-  describe('Cenário FA-001: Filtro sem resultados (AC-04)', () => {
-    it('deve retornar contagem zerada e listas vazias para exibir a mensagem "Nenhum dado encontrado para os filtros informados."', async () => {
-      const payload = {
-        tipo: 'geral',
-        dataInicial: '2099-01-01',
-        dataFinal: '2099-01-31',
-        faculdadeId: 'todas',
-        bairroId: 'todos',
-      };
-      mockGet.mockRejectedValueOnce(new Error('Sem dados'));
-
-      const resultado = await relatorioService.gerarRelatorio(payload);
-      expect(resultado.consolidado.totalAgendamentos).toBe(0);
-      expect(resultado.detalhamento).toEqual([]);
-      expect(resultado.motoristas).toEqual([]);
+  it('AC-03 exporta PDF pela API e salva o arquivo no dispositivo', async () => {
+    mockGet.mockResolvedValueOnce({
+      data: new Uint8Array([1, 2, 3]).buffer,
+      headers: { 'content-disposition': 'attachment; filename="relatorio.pdf"' },
     });
+
+    const nome = await relatorioService.exportarRelatorio('pdf', {
+      tipo: 'agendamentos_embarques',
+      dataInicial: '2026-11-16',
+      dataFinal: '2026-11-20',
+      faculdadeId: 1,
+    });
+
+    expect(mockGet).toHaveBeenCalledWith(
+      '/relatorios/transporte-universitario/exportacao?tipo=agendamentos_embarques&dataInicio=2026-11-16&dataFim=2026-11-20&faculdadeId=1&formato=pdf',
+      { responseType: 'arraybuffer' },
+    );
+    expect(nome).toBe('relatorio.pdf');
+    expect(mockFileWrite).toHaveBeenCalled();
+    expect(mockShareAsync).toHaveBeenCalledWith(
+      'file://cache/relatorio.pdf',
+      expect.objectContaining({ mimeType: 'application/pdf' }),
+    );
   });
 
-  // =========================================================================
-  // AC-07 & AC-08: Dias trabalhados por motorista (Ida e volta no mesmo dia = 1 dia)
-  // =========================================================================
-
-  describe('Cenário: Relatório de Motoristas e Alocações (AC-07, AC-08)', () => {
-    it('deve contar ida e volta no mesmo dia como 1 único dia trabalhado para o motorista', () => {
-      const escalasMotorista = [
-        { data: '2026-09-01', trecho: 'ida', motorista: 'José Almeida' },
-        { data: '2026-09-01', trecho: 'volta', motorista: 'José Almeida' },
-        { data: '2026-09-02', trecho: 'ida', motorista: 'José Almeida' },
-      ];
-
-      const diasUnicos = new Set(escalasMotorista.map(e => e.data));
-      expect(diasUnicos.size).toBe(2);
-    });
-  });
-
-  // =========================================================================
-  // AC-03: Exportação nos formatos PDF e Planilha (.csv)
-  // =========================================================================
-
-  describe('Cenário: Exportação de Relatório em PDF e CSV (AC-03)', () => {
-    it('deve invocar o serviço de exportação de relatório no formato PDF', async () => {
-      mockPost.mockResolvedValueOnce({ data: { success: true, mensagem: 'Relatório exportado em PDF com sucesso!' } });
-
-      const mockRelatorio: any = { consolidado: { totalAgendamentos: 10 } };
-      const resultado = await relatorioService.exportarRelatorio('pdf', mockRelatorio);
-      expect(resultado.mensagem).toBe('Relatório exportado em PDF com sucesso!');
-      expect(mockPost).toHaveBeenCalledWith('/transporte/relatorios/exportar?formato=pdf', mockRelatorio);
+  it('AC-03 exporta planilha XLSX com o MIME e a extensão corretos', async () => {
+    mockGet.mockResolvedValueOnce({
+      data: new Uint8Array([4, 5]).buffer,
+      headers: {},
     });
 
-    it('deve invocar o serviço de exportação de relatório no formato CSV', async () => {
-      mockPost.mockResolvedValueOnce({ data: { success: true, mensagem: 'Relatório exportado em CSV com sucesso!' } });
-
-      const mockRelatorio: any = { consolidado: { totalAgendamentos: 10 } };
-      const resultado = await relatorioService.exportarRelatorio('csv', mockRelatorio);
-      expect(resultado.mensagem).toBe('Relatório exportado em CSV com sucesso!');
-      expect(mockPost).toHaveBeenCalledWith('/transporte/relatorios/exportar?formato=csv', mockRelatorio);
+    const nome = await relatorioService.exportarRelatorio('planilha', {
+      tipo: 'motoristas',
+      dataInicial: '2026-11-16',
+      dataFinal: '2026-11-20',
+      bairroId: 2,
     });
+
+    expect(mockGet).toHaveBeenCalledWith(
+      '/relatorios/transporte-universitario/exportacao?tipo=motoristas&dataInicio=2026-11-16&dataFim=2026-11-20&localidadeId=2&formato=planilha',
+      { responseType: 'arraybuffer' },
+    );
+    expect(nome).toBe('relatorio-transporte-universitario_2026-11-16_2026-11-20.xlsx');
+    expect(mockShareAsync).toHaveBeenCalledWith(
+      'file://cache/relatorio-transporte-universitario_2026-11-16_2026-11-20.xlsx',
+      expect.objectContaining({
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+    );
   });
 });

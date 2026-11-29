@@ -1,43 +1,63 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View, ScrollView, TouchableOpacity, Modal } from 'react-native';
 import { Text, Button, Surface, TextInput } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ChevronDown, Calendar, Filter } from 'lucide-react-native';
 
-import { OpcaoSelect } from '@/services/relatorioService';
+import { bairroService } from '@/services/bairroService';
+import { faculdadeService } from '@/services/faculdadeService';
+import { OpcaoSelect, TipoRelatorio } from '@/services/relatorioService';
 
-const TIPOS_RELATORIO = [
-  { label: 'Geral (Consolidado + Motoristas + Trajetos)', value: 'geral' },
-  { label: 'Agendamentos e embarques por rota', value: 'agendamentos' },
-  { label: 'Alocação e dias trabalhados por motorista', value: 'motoristas' },
+const TIPOS_RELATORIO: OpcaoSelect[] = [
+  { label: 'Agendamentos e embarques', value: 'agendamentos_embarques' },
+  { label: 'Motoristas', value: 'motoristas' },
 ];
 
-const FACULDADES_OPCOES = [
-  { label: 'Todas as faculdades', value: 'todas' },
-  { label: 'UFC - Campus Quixadá', value: '1' },
-  { label: 'IFCE - Campus Quixadá', value: '2' },
-  { label: 'UECE - FECLEISC Quixadá', value: '3' },
-];
+interface ErrosFiltro {
+  tipo?: string;
+  dataInicial?: string;
+  dataFinal?: string;
+  geral?: string;
+}
 
-const BAIRROS_OPCOES = [
-  { label: 'Todos os bairros', value: 'todos' },
-  { label: 'Centro', value: '1' },
-  { label: 'Campo Novo', value: '2' },
-  { label: 'Alto da Brasília', value: '3' },
-];
+function converterParaIso(valor: string): string | null {
+  const correspondencia = valor.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!correspondencia) return null;
+
+  const [, diaTexto, mesTexto, anoTexto] = correspondencia;
+  const dia = Number(diaTexto);
+  const mes = Number(mesTexto);
+  const ano = Number(anoTexto);
+  const data = new Date(ano, mes - 1, dia);
+
+  if (
+    data.getFullYear() !== ano ||
+    data.getMonth() !== mes - 1 ||
+    data.getDate() !== dia
+  ) {
+    return null;
+  }
+
+  return `${ano}-${mesTexto}-${diaTexto}`;
+}
 
 export default function FiltrosRelatorioScreen() {
   const router = useRouter();
 
-  const [tipo, setTipo] = useState('geral');
-  const [dataInicial, setDataInicial] = useState('01/09/2026');
-  const [dataFinal, setDataFinal] = useState('20/10/2026');
-  const [faculdadeId, setFaculdadeId] = useState('todas');
-  const [bairroId, setBairroId] = useState('todos');
+  const [tipo, setTipo] = useState('');
+  const [dataInicial, setDataInicial] = useState('');
+  const [dataFinal, setDataFinal] = useState('');
+  const [faculdadeId, setFaculdadeId] = useState('');
+  const [bairroId, setBairroId] = useState('');
+  const [faculdades, setFaculdades] = useState<OpcaoSelect[]>([
+    { label: 'Todas as faculdades', value: '' },
+  ]);
+  const [bairros, setBairros] = useState<OpcaoSelect[]>([
+    { label: 'Todos os bairros', value: '' },
+  ]);
+  const [erros, setErros] = useState<ErrosFiltro>({});
+  const [carregandoOpcoes, setCarregandoOpcoes] = useState(true);
 
-  const [erroData, setErroData] = useState<string | null>(null);
-
-  // Modal Dropdown
   const [modalPicker, setModalPicker] = useState<{
     visible: boolean;
     title: string;
@@ -50,63 +70,102 @@ export default function FiltrosRelatorioScreen() {
     onSelect: () => {},
   });
 
+  useEffect(() => {
+    let ativo = true;
+
+    async function carregarOpcoes() {
+      try {
+        const [listaFaculdades, listaBairros] = await Promise.all([
+          faculdadeService.listarFaculdades(),
+          bairroService.listarBairros(),
+        ]);
+        if (!ativo) return;
+
+        setFaculdades([
+          { label: 'Todas as faculdades', value: '' },
+          ...listaFaculdades
+            .filter((faculdade) => faculdade.ativo)
+            .map((faculdade) => ({
+              label: faculdade.sigla
+                ? `${faculdade.sigla} - ${faculdade.nome}`
+                : faculdade.nome,
+              value: String(faculdade.id),
+            })),
+        ]);
+        setBairros([
+          { label: 'Todos os bairros', value: '' },
+          ...listaBairros
+            .filter((bairro) => bairro.ativo)
+            .map((bairro) => ({ label: bairro.nome, value: String(bairro.id) })),
+        ]);
+      } catch {
+        if (ativo) {
+          setErros((estado) => ({
+            ...estado,
+            geral: 'Não foi possível carregar faculdades e bairros. Tente novamente.',
+          }));
+        }
+      } finally {
+        if (ativo) setCarregandoOpcoes(false);
+      }
+    }
+
+    carregarOpcoes();
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
   const abrirPicker = (title: string, options: OpcaoSelect[], onSelect: (val: string) => void) => {
     setModalPicker({ visible: true, title, options, onSelect });
   };
 
   const getLabelPorValor = (options: OpcaoSelect[], val: string) => {
-    const achado = options.find(o => o.value === val);
+    const achado = options.find((opcao) => opcao.value === val);
     return achado ? achado.label : 'Selecionar';
   };
 
-  const converterParaDate = (strData: string) => {
-    // Suporta DD/MM/YYYY ou YYYY-MM-DD
-    if (strData.includes('/')) {
-      const [dia, mes, ano] = strData.split('/').map(Number);
-      return new Date(ano, mes - 1, dia);
-    }
-    if (strData.includes('-')) {
-      const [ano, mes, dia] = strData.split('-').map(Number);
-      return new Date(ano, mes - 1, dia);
-    }
-    return new Date();
-  };
-
-  const converterParaIso = (strData: string) => {
-    if (strData.includes('/')) {
-      const [dia, mes, ano] = strData.split('/');
-      return `${ano}-${mes.padStart(2, '0')}-${dia.padStart(2, '0')}`;
-    }
-    return strData;
-  };
-
   const handleGerarRelatorio = () => {
-    setErroData(null);
+    const proximosErros: ErrosFiltro = {};
 
-    const dInicio = converterParaDate(dataInicial);
-    const dFim = converterParaDate(dataFinal);
+    if (!tipo) proximosErros.tipo = 'Selecione o tipo de relatório.';
 
-    // Critério 5 / FA-002: Inserir uma data final anterior à data inicial bloqueia o processamento
-    if (dFim.getTime() < dInicio.getTime()) {
-      setErroData('Data final não pode ser anterior à data inicial');
-      return;
+    const inicioIso = converterParaIso(dataInicial);
+    const fimIso = converterParaIso(dataFinal);
+
+    if (!dataInicial.trim()) {
+      proximosErros.dataInicial = 'Data inicial obrigatória.';
+    } else if (!inicioIso) {
+      proximosErros.dataInicial = 'Use o formato DD/MM/YYYY.';
     }
+
+    if (!dataFinal.trim()) {
+      proximosErros.dataFinal = 'Data final obrigatória.';
+    } else if (!fimIso) {
+      proximosErros.dataFinal = 'Use o formato DD/MM/YYYY.';
+    }
+
+    if (inicioIso && fimIso && inicioIso > fimIso) {
+      proximosErros.dataFinal = 'Data final não pode ser anterior à data inicial.';
+    }
+
+    setErros(proximosErros);
+    if (Object.keys(proximosErros).length > 0) return;
 
     router.push({
       pathname: '/(administrador)/relatorios/resultado',
       params: {
-        tipo,
-        dataInicial: converterParaIso(dataInicial),
-        dataFinal: converterParaIso(dataFinal),
+        tipo: tipo as TipoRelatorio,
+        dataInicial: inicioIso as string,
+        dataFinal: fimIso as string,
         faculdadeId,
         bairroId,
       },
-    } as any);
+    });
   };
 
   return (
     <View style={[styles.container, { backgroundColor: '#F8F9FF' }]}>
-      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()}>
           <ChevronLeft size={32} color="#333" />
@@ -114,21 +173,29 @@ export default function FiltrosRelatorioScreen() {
         <Text variant="headlineSmall" style={styles.headerTitle}>Relatórios</Text>
       </View>
 
-      {/* Modal Dropdown Picker */}
-      <Modal visible={modalPicker.visible} transparent animationType="fade" onRequestClose={() => setModalPicker(prev => ({ ...prev, visible: false }))}>
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalPicker(prev => ({ ...prev, visible: false }))}>
+      <Modal
+        visible={modalPicker.visible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setModalPicker((estado) => ({ ...estado, visible: false }))}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setModalPicker((estado) => ({ ...estado, visible: false }))}
+        >
           <Surface style={styles.modalContent} elevation={4}>
             <Text variant="titleMedium" style={styles.modalTitle}>{modalPicker.title}</Text>
-            {modalPicker.options.map((opt) => (
+            {modalPicker.options.map((opcao) => (
               <TouchableOpacity
-                key={opt.value}
+                key={opcao.value}
                 style={styles.optionRow}
                 onPress={() => {
-                  modalPicker.onSelect(opt.value);
-                  setModalPicker(prev => ({ ...prev, visible: false }));
+                  modalPicker.onSelect(opcao.value);
+                  setModalPicker((estado) => ({ ...estado, visible: false }));
                 }}
               >
-                <Text style={styles.optionText}>{opt.label}</Text>
+                <Text style={styles.optionText}>{opcao.label}</Text>
               </TouchableOpacity>
             ))}
           </Surface>
@@ -141,35 +208,45 @@ export default function FiltrosRelatorioScreen() {
           Selecione o tipo de relatório e os parâmetros de filtro desejados para gerar a análise consolidada.
         </Text>
 
-        {/* Tipo de Relatório */}
+        {erros.geral && <Text style={styles.errorTextDate}>{erros.geral}</Text>}
+
         <View style={styles.inputBox}>
           <Text variant="labelMedium" style={styles.inputLabel}>Tipo de Relatório *</Text>
           <TouchableOpacity
             style={styles.selectBox}
-            onPress={() => abrirPicker('Selecione o Tipo de Relatório', TIPOS_RELATORIO, setTipo)}
+            onPress={() => abrirPicker('Selecione o Tipo de Relatório', TIPOS_RELATORIO, (valor) => {
+              setTipo(valor);
+              setErros((estado) => ({ ...estado, tipo: undefined }));
+            })}
           >
             <View style={styles.selectLeftRow}>
               <Filter size={20} color="#191C20" />
-              <Text style={styles.selectText} numberOfLines={1}>{getLabelPorValor(TIPOS_RELATORIO, tipo)}</Text>
+              <Text style={styles.selectText} numberOfLines={1}>
+                {getLabelPorValor(TIPOS_RELATORIO, tipo)}
+              </Text>
             </View>
             <ChevronDown size={20} color="#666" />
           </TouchableOpacity>
+          {erros.tipo && <Text style={styles.errorTextDate}>{erros.tipo}</Text>}
         </View>
 
-        {/* Período de Datas (Data Inicial e Data Final) */}
         <View style={styles.datesRow}>
           <View style={styles.dateCol}>
             <Text variant="labelMedium" style={styles.inputLabel}>Data Inicial *</Text>
             <TextInput
               mode="outlined"
               value={dataInicial}
-              onChangeText={(text) => { setDataInicial(text); setErroData(null); }}
-              placeholder="01/09/2026"
+              onChangeText={(texto) => {
+                setDataInicial(texto);
+                setErros((estado) => ({ ...estado, dataInicial: undefined, dataFinal: undefined }));
+              }}
+              placeholder="DD/MM/YYYY"
               style={styles.dateInput}
-              outlineColor={erroData ? '#BA1A1A' : '#74777F'}
-              activeOutlineColor={erroData ? '#BA1A1A' : '#3E5F90'}
+              outlineColor={erros.dataInicial ? '#BA1A1A' : '#74777F'}
+              activeOutlineColor={erros.dataInicial ? '#BA1A1A' : '#3E5F90'}
               left={<TextInput.Icon icon={() => <Calendar size={18} color="#666" />} />}
             />
+            {erros.dataInicial && <Text style={styles.errorTextDate}>{erros.dataInicial}</Text>}
           </View>
 
           <View style={styles.dateCol}>
@@ -177,50 +254,47 @@ export default function FiltrosRelatorioScreen() {
             <TextInput
               mode="outlined"
               value={dataFinal}
-              onChangeText={(text) => { setDataFinal(text); setErroData(null); }}
-              placeholder="20/10/2026"
+              onChangeText={(texto) => {
+                setDataFinal(texto);
+                setErros((estado) => ({ ...estado, dataFinal: undefined }));
+              }}
+              placeholder="DD/MM/YYYY"
               style={styles.dateInput}
-              outlineColor={erroData ? '#BA1A1A' : '#74777F'}
-              activeOutlineColor={erroData ? '#BA1A1A' : '#3E5F90'}
+              outlineColor={erros.dataFinal ? '#BA1A1A' : '#74777F'}
+              activeOutlineColor={erros.dataFinal ? '#BA1A1A' : '#3E5F90'}
               left={<TextInput.Icon icon={() => <Calendar size={18} color="#666" />} />}
             />
+            {erros.dataFinal && <Text style={styles.errorTextDate}>{erros.dataFinal}</Text>}
           </View>
         </View>
 
-        {/* Erro de Data Final Anterior à Inicial (Critério 5 / FA-002) */}
-        {erroData && (
-          <Text style={styles.errorTextDate}>{erroData}</Text>
-        )}
-
-        {/* Faculdade (IES) */}
         <View style={styles.inputBox}>
-          <Text variant="labelMedium" style={styles.inputLabel}>Faculdade (IES) *</Text>
+          <Text variant="labelMedium" style={styles.inputLabel}>Faculdade (IES)</Text>
           <TouchableOpacity
             style={styles.selectBox}
-            onPress={() => abrirPicker('Selecione a Faculdade', FACULDADES_OPCOES, setFaculdadeId)}
+            onPress={() => abrirPicker('Selecione a Faculdade', faculdades, setFaculdadeId)}
           >
-            <Text style={styles.selectText}>{getLabelPorValor(FACULDADES_OPCOES, faculdadeId)}</Text>
+            <Text style={styles.selectText}>{getLabelPorValor(faculdades, faculdadeId)}</Text>
             <ChevronDown size={20} color="#666" />
           </TouchableOpacity>
         </View>
 
-        {/* Localidade / Bairro */}
         <View style={styles.inputBox}>
-          <Text variant="labelMedium" style={styles.inputLabel}>Localidade / Bairro *</Text>
+          <Text variant="labelMedium" style={styles.inputLabel}>Localidade / Bairro</Text>
           <TouchableOpacity
             style={styles.selectBox}
-            onPress={() => abrirPicker('Selecione o Bairro', BAIRROS_OPCOES, setBairroId)}
+            onPress={() => abrirPicker('Selecione o Bairro', bairros, setBairroId)}
           >
-            <Text style={styles.selectText}>{getLabelPorValor(BAIRROS_OPCOES, bairroId)}</Text>
+            <Text style={styles.selectText}>{getLabelPorValor(bairros, bairroId)}</Text>
             <ChevronDown size={20} color="#666" />
           </TouchableOpacity>
         </View>
 
-        {/* Botão Gerar Relatório */}
         <View style={styles.actionContainer}>
           <Button
             mode="contained"
             onPress={handleGerarRelatorio}
+            disabled={carregandoOpcoes}
             style={styles.btnGerar}
             contentStyle={styles.btnContent}
             buttonColor="#3E5F90"
