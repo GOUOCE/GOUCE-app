@@ -21,7 +21,7 @@
 
 | Situação | Total | ✅ Passaram | ❌ Falharam | ⚠️ Parciais | 🚫 Bloqueados | ⏳ Pendentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Execução parcial | 11 | 4 | 0 | 2 | 0 | 5 |
+| Executada com pendências específicas | 11 | 7 | 0 | 4 | 0 | 0 |
 
 ## Pré-condições
 
@@ -65,16 +65,16 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 | CT-HU021-API-004 | Restrição de data: somente o dia exato da viagem (RN-014) | PATCH para T-1, T e T+1 com R1 e com o administrador; GET da lista de T-1 e T+1; registro perto da meia-noite local. | 422 para ontem e amanhã, inclusive para o administrador; hoje aceito; as listas de outras datas trazem `somente_leitura` verdadeiro. | ⚠️ PARCIAL | Risco de leitura: a data de hoje é a do servidor (`date.today()`). |
 | CT-HU021-API-005 | Agendamentos que não podem ser marcados: fora da rota, de outra faculdade, cancelado, inexistente | PATCH com agendamento de P2 usando `rota_id` de P1; aluno da IFCE com R1; reserva cancelada; agendamento ATIVO sem alocação; id inexistente `999999`; trecho de volta com a rota da ida. | 422 e 403 com as mensagens do código; nada gravado. | ✅ PASSOU | BDD: não alocado na rota, de outra faculdade, cancelado. |
 | CT-HU021-API-006 | Presença é por reserva: aluno com ida e volta, faculdades distintas e rotas diferentes | B com ida e volta na UFC (P1); aluno H com ida na UFC (P1) e volta na IFCE (P2); R1 e R2 marcam o mesmo aluno; marcar na lista da ida e consultar a lista da volta. | O status deve valer para o trecho/rota marcado; o aluno com dois trechos não pode ter a marcação de um sobrescrita pelo outro. | ⚠️ PARCIAL | Risco de leitura: `presenca_status` é uma coluna do agendamento, compartilhada entre ida, volta e faculdades. |
-| CT-HU021-API-007 | Aluno sem check-in continua Pendente e cancelamento depois do check-in (RN-005) | Pendente: reservas de ontem (T-1) sem marcação, consultadas hoje; cancelamento: A marcado PRESENTE e depois cancelado pela HU-014; C cancelado antes de qualquer marcação. | Pendente não vira Falta sozinho e não conta como presença; o cancelado sai da lista e dos totais e não pode mais ser marcado. | ⏳ PENDENTE | Decisão do PO (#537, item 1); BDD: aluno que cancelou deixa de aparecer; RN-005. |
-| CT-HU021-API-008 | Marcações simultâneas e histórico da correção | A marcado PRESENTE pelo representante e FALTA pelo administrador ao mesmo tempo; duas marcações iguais enviadas juntas; corrigir o status cinco vezes seguidas; conferir `log_auditoria`. | Sem erro 500, status final válido e consistente com a última gravação; todas as marcações deixam rastro. | ⏳ PENDENTE | Risco de leitura: o último registro sobrescreve autor e instante e não há histórico nem auditoria da correção. |
+| CT-HU021-API-007 | Aluno sem check-in continua Pendente e cancelamento depois do check-in (RN-005) | Pendente: reservas de ontem (T-1) sem marcação, consultadas hoje; cancelamento: A marcado PRESENTE e depois cancelado pela HU-014; C cancelado antes de qualquer marcação. | Pendente não vira Falta sozinho e não conta como presença; o cancelado sai da lista e dos totais e não pode mais ser marcado. | ✅ PASSOU | Decisão do PO (#537, item 1); BDD: aluno que cancelou deixa de aparecer; RN-005. |
+| CT-HU021-API-008 | Marcações simultâneas e histórico da correção | A marcado PRESENTE pelo representante e FALTA pelo administrador ao mesmo tempo; duas marcações iguais enviadas juntas; corrigir o status cinco vezes seguidas; conferir `log_auditoria`. | Sem erro 500, status final válido e consistente com a última gravação; todas as marcações deixam rastro. | ⚠️ PARCIAL | Risco de leitura: o último registro sobrescreve autor e instante e não há histórico nem auditoria da correção. |
 
 ### Seção D — Acompanhamento e acesso
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU021-API-009 | Acompanhamento em tempo real: o administrador vê as marcações do representante | R1 marca A, B e C; o administrador consulta a lista da rota logo depois, com e sem `turno`; medir o tempo; consultar `ultima_sincronizacao` e `indicador_sincronizacao` duas vezes. | A lista do administrador mostra o status e os totais atualizados imediatamente; resposta em até 3 s. | ⏳ PENDENTE | BDD: painel do administrador reflete as marcações; AC-05; risco: o indicador diz sempre “Atualizado agora”. |
-| CT-HU021-API-010 | Data sem viagens e rota sem alunos | Fim de semana ou feriado sem reservas; dia útil sem distribuição; rota sem alunos em um dia com distribuição; administrador e R1; `rotas-do-dia` desses dias. | Mensagem “Não há registros de viagens ou agendamentos para a data selecionada.” e total 0, sem erro. | ⏳ PENDENTE | BDD: data sem viagens para o administrador e o representante; AC-04 e FA-004. |
-| CT-HU021-API-011 | Autenticação e perfis sem acesso ao registro de presença | PATCH e GET da lista sem token, com token inválido, aluno, representante de outra faculdade, representante revogado ou sem faculdade e administrador (controle). | 401 sem credencial válida; 403 para aluno e representante sem vínculo ou de outra faculdade; administrador com acesso; nada gravado. | ⏳ PENDENTE | BDD: API nega o registro para aluno e representante de outra faculdade; sem token 401. |
+| CT-HU021-API-009 | Acompanhamento em tempo real: o administrador vê as marcações do representante | R1 marca A, B e C; o administrador consulta a lista da rota logo depois, com e sem `turno`; medir o tempo; consultar `ultima_sincronizacao` e `indicador_sincronizacao` duas vezes. | A lista do administrador mostra o status e os totais atualizados imediatamente; resposta em até 3 s. | ✅ PASSOU | BDD: painel do administrador reflete as marcações; AC-05; risco: o indicador diz sempre “Atualizado agora”. |
+| CT-HU021-API-010 | Data sem viagens e rota sem alunos | Fim de semana ou feriado sem reservas; dia útil sem distribuição; rota sem alunos em um dia com distribuição; administrador e R1; `rotas-do-dia` desses dias. | Mensagem “Não há registros de viagens ou agendamentos para a data selecionada.” e total 0, sem erro. | ⚠️ PARCIAL | BDD: data sem viagens para o administrador e o representante; AC-04 e FA-004. |
+| CT-HU021-API-011 | Autenticação e perfis sem acesso ao registro de presença | PATCH e GET da lista sem token, com token inválido, aluno, representante de outra faculdade, representante revogado ou sem faculdade e administrador (controle). | 401 sem credencial válida; 403 para aluno e representante sem vínculo ou de outra faculdade; administrador com acesso; nada gravado. | ✅ PASSOU | BDD: API nega o registro para aluno e representante de outra faculdade; sem token 401. |
 
 ## Detalhamento dos casos
 
@@ -262,8 +262,8 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- A reserva alocada de ontem, sem check-in, permaneceu PENDENTE no banco e na lista, com zero presentes e faltas. Hoje A foi marcado PRESENTE e cancelado pela HU-014; C foi cancelado antes da marcação. Ambos saíram das listas/totais de R1 e administrador e novos PATCH foram recusados com 422 sem gravação. A preservou PRESENTE no banco cancelado e C permaneceu PENDENTE, comportamento permitido pelo roteiro; relatórios HU-022 não foram executados. Para independência dos casos seguintes, ATIVO/PENDENTE foi restaurado no banco isolado e a distribuição foi refeita pela API, pois o cancelamento remove corretamente as alocações.
+- Status: ✅ Passou.
 
 ---
 
@@ -287,8 +287,8 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Duas rodadas com sobreposição real: status distintos e status iguais, quatro PATCH 200. Estado final, autor e timestamp corresponderam a uma gravação aceita e a lista refletiu o banco. Cinco correções sequenciais do administrador também retornaram 200, prevalecendo a última. Não se usou ordem de chegada da resposta HTTP para presumir ordem de commit. log_auditoria permaneceu com 48 linhas antes/depois; não houve histórico da presença. Essa exigência é inferida no roteiro: RNF-012 trata integridade, enquanto auditoria é RNF-013; falta confirmar a exigência para o check-in. Parte funcional passou; auditoria permanece pendente do PO.
+- Status: ⚠️ Parcial.
 
 ---
 
@@ -315,8 +315,9 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Administrador consultou sem turno, ida e volta logo após R1 marcar A PRESENTE, B FALTA e C PRESENTE: status e totais atualizados na primeira leitura. Segunda consulta após intervalo real de pelo menos 60 s, sem nova marcação: banco inalterado, ultima_sincronizacao avançou e indicador_sincronizacao permaneceu “Atualizado agora”, conforme contrato. Tempos medidos abaixo; todos inferiores a 3 s. Verificação por HTTP não homologa atualização automática da tela ou fila offline.
+- Medição: Consultas locais sem turno/ida/volta: [22.19, 21.88, 20.76] ms; consulta após 201.1s: 22.2 ms. Indicador permaneceu Atualizado agora e timestamp avançou; dados não mudaram.
+- Status: ✅ Passou.
 
 ---
 
@@ -341,8 +342,8 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Sábado 05/12 e dia útil 04/12 sem reservas/distribuição retornaram listas vazias, totais zero e a mensagem exata “Não há registros de viagens ou agendamentos para a data selecionada.”, com administrador e R1. PATCH nessas datas recusado com 422 sem gravação. Em 03/12, somente P1 tinha distribuição: P2 sem alocação mostrou a mensagem de ausência de registros; depois de escalar veículo vazio em P2 pela API, mostrou “Essa rota não possui nenhum aluno alocado para este dia.”. rotas-do-dia retorna rotas ativas como fallback (admin P1/P2; R1 P1), divergente do esperado vazio do roteiro. AC-04 exige mensagem de ausência de viagens, atendida; o contrato do seletor precisa ser alinhado antes de abrir defeito. Caso parcial por divergência de oráculo, sem aprovação integral nem bug presumido.
+- Status: ⚠️ Parcial.
 
 ---
 
@@ -367,8 +368,8 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- PATCH e GET: sem token/inválido retornaram 401; aluno e representante legado sem faculdade retornaram 403. R2/IFCE não marcou aluno UFC (403), e seu GET continuou 200 restrito aos próprios trechos, sem dados UFC. R1 foi revogado pela API e teve PATCH/GET recusados com 403 tanto com token antigo quanto após novo login. Administrador teve GET/PATCH 200. Recusas sem alterações nas seis tabelas. R1 foi promovido novamente pela API ao fim; credenciais permaneceram fora do Git.
+- Status: ✅ Passou.
 
 ---
 
@@ -394,7 +395,7 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 | Caso | Defeito | Issue |
 | --- | --- | --- |
-| 001–006 | Sem defeito de backend confirmado nesta etapa; partes não concluídas identificadas nos casos e no [guia](README.md). | Nenhuma issue aberta nesta etapa |
+| 001–011 | Sem defeito de backend confirmado nesta etapa; partes não concluídas identificadas nos casos e no [guia](README.md). | Nenhuma issue aberta nesta etapa |
 
 ## Observações gerais
 
@@ -412,3 +413,5 @@ Cadastros, promoção/revogação dos representantes, reservas, distribuição e
 Antes dos casos, presença de T foi restabelecida em PENDENTE/sem autor/sem instante no banco isolado, conforme PC-06. Leituras e recusas compararam snapshots em novas conexões de `agendamento`, `alocacao_diaria`, `alocacao_aluno`, `log_auditoria`, `rodizio_frota` e `rodizio_frota_item`. Após o cancelamento do CT-007, a preparação independente recompôs a distribuição pela API; os 422 da primeira tentativa com reserva sem alocação eram corretos, foram excluídos da classificação de falhas e não geraram issue. O CT-008 foi reiniciado com as pré-condições completas.
 
 Somente falhas confirmadas devem ter JSON diretamente no corpo de issues do GitHub. Não há pasta de execução/evidência, arquivo JSON de evidência ou relato de defeito no repositório. Scripts/credenciais temporários ficaram fora do Git. Os 10 casos de UI não foram executados; o relatório HU-022 também não foi executado.
+
+Foram realizadas **189 chamadas HTTP reais**, incluindo preparação, autenticação, controles, reconstituição de massa e limpeza. Nenhum defeito de backend confirmado nesta execução; quatro casos parciais mantêm limites explícitos, sem aprovação integral.

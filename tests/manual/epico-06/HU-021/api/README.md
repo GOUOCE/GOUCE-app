@@ -1,6 +1,6 @@
 # Como executar os testes manuais de API — HU-021
 
-Execução pela **LLM**, com revisão de **Cauan Ricardo**. [Suíte de API: 11 casos](API-HU-021.md). A [UI tem 10 casos](../ui/UI-HU-021.md) para execução manual por Cauan. Nenhum caso foi executado nesta entrega.
+Execução pela **LLM**, com revisão de **Cauan Ricardo**. Em **30/11/2026**, os [11 casos de API](API-HU-021.md) foram abordados: **7 passaram e 4 ficaram parciais**, sem falha de backend confirmada nas verificações executadas. Os [10 casos de UI](../ui/UI-HU-021.md) continuam pendentes de execução manual por Cauan.
 
 ## Base e fontes
 
@@ -9,7 +9,7 @@ Planejamento na branch `test/planejamento-api-ui-hu-021`, com entrega para `deve
 ## 1. Preparar a execução
 
 1. Quando a execução for solicitada, criar a branch própria de testes e registrar o commit exato do build.
-2. Usar API e PostgreSQL reais em stack isolada com as migrations da `develop` (head `87_indice_relatorio_transporte`). Anotar URL, SHA, data/fuso e revisão aplicada.
+2. Usar API e PostgreSQL reais em stack isolada com as migrations da `develop`. O planejamento usou head `87_indice_relatorio_transporte`; a execução de `5615e10d` aplicou `88_create_avisos`. Anotar URL, SHA, data/fuso e revisão aplicada.
 3. Confirmar no OpenAPI as rotas `PATCH /alocacao-diaria/lista-embarque/frequencia`, `GET /alocacao-diaria/lista-embarque` e `GET /alocacao-diaria/rotas-do-dia`, por HTTP.
 4. Obter os tokens em `POST /auth/login` e manter fora do Git.
 
@@ -29,13 +29,13 @@ Cadastrar pela API administrativa as IES UFC e IFCE, as rotas P1/P2, os ônibus 
 
 Preencher ambiente/commit, última execução, resultado obtido por variação, status, resumo, totais e defeitos. Usar ✅ passou, ❌ falhou, ⚠️ parcial, 🚫 bloqueado e ⏳ pendente; registrar a dependência específica quando impedir uma parte.
 
-Guardar a evidência da execução em **um JSON simples**, quando houver resultados reais. Não criar pastas de executor/evidências nem incluir credenciais, tokens ou dados pessoais. Preparar relatos reproduzidos em `api/issues/` pelo [modelo de API](../../../modelos/ISSUE-BUG-API.md), vinculando a issue quando publicada. Os esperados não devem ser ajustados para fazer um caso passar.
+Registrar **somente evidências de falhas confirmadas**, em JSON simples diretamente no corpo da issue do GitHub, seguindo o [modelo de API](../../../modelos/ISSUE-BUG-API.md). Por solicitação de Cauan, não criar `api/issues/`, pastas de execução/evidências ou arquivos JSON de evidência no repositório. Não incluir credenciais, tokens ou dados pessoais. Sem falha confirmada, não publicar evidência nem abrir defeito com base apenas em risco ou esperado inferido. Os esperados não devem ser ajustados para fazer um caso passar.
 
 Commits seguem o [CONTRIBUTING](../../../../../docs/CONTRIBUTING.md), com autoria de Cauan e sem coautoria. Depois da revisão e integração do planejamento em `develop`, criar a branch própria de execução da HU; não registrar aprovação de caso por leitura do código.
 
 ## Riscos mapeados no código
 
-Os riscos abaixo vêm da leitura do código e orientam a execução. **Não são defeitos reproduzidos**: cada um só vira defeito depois de confirmado por HTTP ou na tela, com relato e issue.
+Os riscos abaixo vêm da leitura do planejamento. A execução real observou presença única por reserva, ausência de histórico e indicador fixo; esses comportamentos não foram classificados automaticamente como defeitos. As pendências específicas estão no registro de execução ao fim deste guia.
 
 | Risco | Evidência de leitura | Cobertura |
 | --- | --- | --- |
@@ -57,3 +57,24 @@ Os riscos abaixo vêm da leitura do código e orientam a execução. **Não são
 - **Massa:** HU-013 (reservas), HU-016 (distribuição), HU-014 (cancelamento), HU-030 (representantes) e cadastros de frota, rotas e motoristas. A HU-018 fornece a lista usada para conferir.
 - A HU-022 depende da presença desta HU para contar embarques; os dados desta execução servem de base para ela.
 - Registrar cada parte verificada, falha ou impedimento; não aprovar caso inteiro quando houver impedimento.
+
+## Execução real — 30/11/2026
+
+Branch `test/execucao-api-hu-021`, criada da develop atualizada `5615e10deaf52cd3728f741c3215a7fb020b3dd4`. Stack isolada `atu-qa-hu021`, HTTP real na porta 8121, PostgreSQL 15.17, banco `hu021_qa`, MinIO e segredos próprios, Alembic `88_create_avisos`, America/Fortaleza. A imagem da mesma revisão foi reaproveitada sem alterar a imagem compartilhada ou outras stacks. Sem mocks, `create_all`, ajuste do relógio ou mudança de código do produto.
+
+Foram **189 chamadas HTTP reais**, incluindo autenticação, preparação, controles e reconstituição de massa. Usuários aprovados/documentos sintéticos foram semeados; cadastros, promoções/revogação, reservas, distribuição e cancelamentos usaram a API. A fixture legada R0 sem faculdade existiu apenas para validar a recusa 403.
+
+T = 30/11/2026. Reservas e alocações criadas para 01/12 foram movidas para T conforme PC-04; o controle de ontem foi criado para 02/12 e movido para 29/11. G/IFCE foi movido para a volta de P1 conforme PC-05. H teve ida UFC/P1 e volta IFCE/P2 confirmadas pela API. Não houve alteração do relógio. Após CT-007, restaurar a reserva não recria a alocação removida pelo cancelamento: a distribuição foi refeita pela API antes de prosseguir. A tentativa com massa incompleta foi invalidada; os 422 estavam corretos e não viraram defeito.
+
+Cada PATCH aceito foi conferido em conexão nova e as recusas/leituras compararam seis tabelas. Concorrência: duas rodadas realmente sobrepostas, quatro PATCH 200, seguidas de cinco correções 200; estado/autor/timestamp e lista consistentes. Na consulta imediata do administrador, os tempos foram 22,19/21,88/20,76 ms (sem turno/ida/volta). Após 201,1 s sem novas marcações, a lista permaneceu consistente; resposta em 22,20 ms, timestamp da consulta avançado e indicador fixo “Atualizado agora”. Medição funcional local, sem representar teste de carga ou atualização automática da UI.
+
+| Caso parcial | Parte validada | Parte pendente |
+| --- | --- | --- |
+| 004 | Hoje aceito; ontem/amanhã recusados com mensagem exata, inclusive administrador; modo de leitura e fuso corretos | Rodada real antes/depois da meia-noite não observada |
+| 006 | Status único, autor final e escopo das IES observados nos dois trechos, sem 500 | PO definir se a presença deve ser independente por trecho; R2 sobrescreveu o status de R1 na reserva compartilhada |
+| 008 | Concorrência e correções persistidas consistentemente | PO confirmar histórico/auditoria do check-in; log_auditoria permaneceu em 48 linhas. RNF-012 trata integridade; auditoria é RNF-013 |
+| 010 | Datas vazias com mensagem exata e totais zero; rota escalada sem passageiros com mensagem específica; PATCH recusados | Alinhar o esperado de rotas-do-dia vazio com o fallback atual de rotas ativas usado pelo seletor; a mensagem AC-04 foi atendida |
+
+**Nenhuma issue de defeito foi aberta e nenhum JSON de evidência foi publicado**, pois não houve falha de backend confirmada. As quatro parciais não representam aprovação integral. A presença preservada na reserva cancelada foi registrada no CT-007; contagem dos relatórios HU-022 e funcionalidades offline/visuais não foram homologadas nesta execução.
+
+Ao fim, presença de T foi restabelecida em PENDENTE/sem autor/sem instante (PC-06), A/C restaurados para a revisão e distribuição recomposta, R1 promovido novamente pela API e nenhum rodízio ativo. Scripts, estado e credenciais temporários ficaram fora do Git; apenas três documentos de QA compõem a entrega. Commits com autoria de Cauan Ricardo, sem coautoria.
