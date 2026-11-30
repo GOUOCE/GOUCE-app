@@ -269,6 +269,10 @@ class CadastroErrorResponseDTO(BaseModel):
     error: CadastroErrorDTO
 
 
+# Valores gravados por dados antigos ou pelo seed (issue #555), mapeados para o enum atual.
+GENEROS_LEGADOS = {"masculino": "Homem", "feminino": "Mulher"}
+
+
 class PerfilAlunoResponseDTO(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -284,13 +288,14 @@ class PerfilAlunoResponseDTO(BaseModel):
     sigla: str | None = None
     sigla_faculdade: str | None = None
     campus: str | None = None
-    bairro: str | None = Field(default=None, validation_alias="bairro_id")
+    bairro: str | None = None
+    bairro_id: int | None = None
     curso: str | None = None
     semestre_atual: int | None = None
     periodo_ingresso: str | None = None
     turno_curso: str | None = None
     data_nascimento: str | int | float | date | datetime | None = None
-    identificacao_genero: IdentificacaoGeneroEnum | None = None
+    identificacao_genero: str | None = None
     transgenero: SimNaoPrefiroEnum | None = None
     raca: RacaEnum | None = None
     identificacao_sexual: str | None = None
@@ -306,6 +311,15 @@ class PerfilAlunoResponseDTO(BaseModel):
     id_comprovante_residencia: str | None = None
     nome_comprovante_matricula: str | None = None
     nome_comprovante_residencia: str | None = None
+
+
+    @field_validator("identificacao_genero", mode="before")
+    @classmethod
+    def _ler_genero_legado(cls, valor):
+        """Lê qualquer gênero já gravado (issue #555): normaliza o legado e não rejeita o resto."""
+        if isinstance(valor, str):
+            return GENEROS_LEGADOS.get(valor.strip().lower(), valor)
+        return getattr(valor, "value", valor)
 
 
 class AdminAlunoDetalhesResponseDTO(PerfilAlunoResponseDTO):
@@ -331,4 +345,4 @@ class AtualizarAlunoDTO(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     telefone: str | None = Field(default=None, max_length=20, description="Novo telefone do aluno")
-    bairro_id: int | str | None = Field(default=None, max_length=20, description="Novo ID do bairro")
+    bairro_id: int | str | None = Field(default=None, description="Novo ID do bairro")

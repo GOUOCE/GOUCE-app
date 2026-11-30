@@ -460,6 +460,10 @@ async def obter_carteirinha(
         return use_case.execute(user_id)
     except HTTPException:
         raise
+    except ValidationError:
+        # Dado gravado que não cabe no contrato de saída não é erro de regra de negócio (issue #555).
+        logger.exception("Falha ao montar a resposta do perfil do aluno")
+        raise HTTPException(status_code=500, detail="Erro interno ao consultar o perfil")
     except ValueError as error:
         if "não encontrado" in str(error).lower():
             raise HTTPException(status_code=404, detail="Usuário não encontrado")
@@ -505,6 +509,10 @@ async def obter_detalhes_aluno(
         return resposta
     except HTTPException:
         raise
+    except ValidationError:
+        # Dado gravado que não cabe no contrato de saída não é erro de regra de negócio (issue #555).
+        logger.exception("Falha ao montar a resposta do detalhes do aluno")
+        raise HTTPException(status_code=500, detail="Erro interno ao consultar os dados do aluno")
     except ValueError as error:
         if "não encontrado" in str(error).lower():
             raise HTTPException(status_code=404, detail="Aluno não encontrado")
