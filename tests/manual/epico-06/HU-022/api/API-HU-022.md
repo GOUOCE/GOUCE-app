@@ -12,16 +12,16 @@
 | Base do planejamento | `develop` `9f1af2ec` (módulo `backend/src/modulos/relatorios/`, PR #560, migration `87_indice_relatorio_transporte`); front do [PR #540](https://github.com/GOUOCE/GOUCE-app/pull/540), branch `feature/front-hu022`, commit `adc681bf`, ainda aberto |
 | Branch de planejamento | `test/planejamento-api-ui-hu-022`, com entrega para `develop` |
 | Revisão do planejamento | 30/11/2026 — requisitos 7.7.2 (HU-022), BDD `HU-022.feature` e leitura do código da `develop` |
-| Ambiente | A preencher — URL, SHA testado, banco e fuso; base analisada `develop` `9f1af2ec`, PostgreSQL 15, Alembic `87_indice_relatorio_transporte`, `America/Fortaleza` |
+| Ambiente | HTTP real `http://127.0.0.1:8122`; develop `5615e10deaf52cd3728f741c3215a7fb020b3dd4`; stack `atu-qa-hu022`; PostgreSQL 15.17, banco `hu022_qa`, Alembic `88_create_avisos`; America/Fortaleza |
 | Total de casos | 11 |
-| Última execução | Não realizada |
+| Última execução | 30/11/2026 — branch `test/execucao-api-hu-022`, criada da develop atualizada |
 | Testador | LLM — execução de API; Cauan Ricardo — revisão |
 
 ## Resultado geral
 
 | Situação | Total | ✅ Passaram | ❌ Falharam | ⚠️ Parciais | 🚫 Bloqueados | ⏳ Pendentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ⏳ Não executada | 11 | 0 | 0 | 0 | 0 | 11 |
+| Executada com resultados por variação | 11 | 6 | 1 | 4 | 0 | 0 |
 
 ## Pré-condições
 
@@ -50,32 +50,32 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU022-API-001 | Gerar o relatório do período: totais, linhas por dia e rota e consistência com o banco | Período D1 a D5 sem filtros, tipo `geral`; reservas ativas e uma cancelada; presentes, faltas e pendentes definidos; comparar `total_*` e `linhas` com o banco. | 200 com totais e linhas iguais à contagem do banco; cancelada fora; `emitido_por` e `emitido_em` corretos. | ⏳ PENDENTE | BDD: geração, totais consistentes (API); AC-02. |
-| CT-HU022-API-002 | Tipos de relatório e conteúdo de cada um | `tipo` `geral`, `agendamentos_embarques`, `Agendamentos e embarques`, `motoristas`, `Motoristas`, ausente e `xyz`. | Cada tipo devolve só o conteúdo previsto; rótulos aceitos; `xyz` recusado. | ⏳ PENDENTE | BDD: tipos de relatório; AC-01; risco: `geral` não consta nos requisitos. |
+| CT-HU022-API-001 | Gerar o relatório do período: totais, linhas por dia e rota e consistência com o banco | Período D1 a D5 sem filtros, tipo `geral`; reservas ativas e uma cancelada; presentes, faltas e pendentes definidos; comparar `total_*` e `linhas` com o banco. | 200 com totais e linhas iguais à contagem do banco; cancelada fora; `emitido_por` e `emitido_em` corretos. | ✅ PASSOU | BDD: geração, totais consistentes (API); AC-02. |
+| CT-HU022-API-002 | Tipos de relatório e conteúdo de cada um | `tipo` `geral`, `agendamentos_embarques`, `Agendamentos e embarques`, `motoristas`, `Motoristas`, ausente e `xyz`. | Cada tipo devolve só o conteúdo previsto; rótulos aceitos; `xyz` recusado. | ✅ PASSOU | BDD: tipos de relatório; AC-01; risco: `geral` não consta nos requisitos. |
 
 ### Seção B — Filtros e indicadores
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU022-API-003 | Filtro de faculdade: destino na ida e origem na volta | Reservas: A (ida UFC), B (volta IFCE), C (ida UFC e volta IFCE), D (ida e volta UFC); filtros UFC e IFCE; faculdade inexistente. | Cada filtro conta o trecho cuja faculdade coincide; sem filtro a reserva com faculdades distintas não perde o trecho da volta. | ⏳ PENDENTE | BDD: faculdade na ida e na volta; AC-01; risco: cada reserva conta uma só vez, pelo trecho da ida. |
-| CT-HU022-API-004 | Filtro de bairro (localidade): ponto de embarque na ida e de desembarque na volta | Reservas com embarque no Centro e desembarque no Campo Velho; filtros Centro, Campo Velho, `localidadeId` e `bairroId`; os dois com valores diferentes; combinado com faculdade; bairro inexistente. | Cada filtro conta o ponto do trecho certo; os sinônimos equivalem; valores diferentes recusados. | ⏳ PENDENTE | BDD: bairro de embarque e desembarque; AC-01. |
-| CT-HU022-API-005 | Só Presente conta como embarque e taxa de comparecimento | Dias com 0/0/3, 2/1/0, 1/1/1 e 1/0/2 e um dia sem reservas; ida e volta marcadas; reserva só pendente. | Embarque só para `PRESENTE`; taxa = embarques ÷ agendados × 100 com uma casa; sem divisão por zero. | ⏳ PENDENTE | BDD: só presença conta; taxa de comparecimento; AC-09; decisão do PO (#537). |
-| CT-HU022-API-006 | Quantidade de alunos por dia, faculdade e localidade | Período com alunos de UFC e IFCE em Centro, Campo Velho e Planalto; reserva ida e volta com faculdades e bairros distintos; reserva cancelada; reserva sem alocação. | A soma de `por_faculdade`, a de `por_bairro` e a de `linhas` é igual a `total_agendamentos`; nomes e contagens batem com o banco. | ⏳ PENDENTE | BDD: alunos por dia, faculdade e localidade; AC-02. |
+| CT-HU022-API-003 | Filtro de faculdade: destino na ida e origem na volta | Reservas: A (ida UFC), B (volta IFCE), C (ida UFC e volta IFCE), D (ida e volta UFC); filtros UFC e IFCE; faculdade inexistente. | Cada filtro conta o trecho cuja faculdade coincide; sem filtro a reserva com faculdades distintas não perde o trecho da volta. | ⚠️ PARCIAL | BDD: faculdade na ida e na volta; AC-01; risco: cada reserva conta uma só vez, pelo trecho da ida. |
+| CT-HU022-API-004 | Filtro de bairro (localidade): ponto de embarque na ida e de desembarque na volta | Reservas com embarque no Centro e desembarque no Campo Velho; filtros Centro, Campo Velho, `localidadeId` e `bairroId`; os dois com valores diferentes; combinado com faculdade; bairro inexistente. | Cada filtro conta o ponto do trecho certo; os sinônimos equivalem; valores diferentes recusados. | ✅ PASSOU | BDD: bairro de embarque e desembarque; AC-01. |
+| CT-HU022-API-005 | Só Presente conta como embarque e taxa de comparecimento | Dias com 0/0/3, 2/1/0, 1/1/1 e 1/0/2 e um dia sem reservas; ida e volta marcadas; reserva só pendente. | Embarque só para `PRESENTE`; taxa = embarques ÷ agendados × 100 com uma casa; sem divisão por zero. | ✅ PASSOU | BDD: só presença conta; taxa de comparecimento; AC-09; decisão do PO (#537). |
+| CT-HU022-API-006 | Quantidade de alunos por dia, faculdade e localidade | Período com alunos de UFC e IFCE em Centro, Campo Velho e Planalto; reserva ida e volta com faculdades e bairros distintos; reserva cancelada; reserva sem alocação. | A soma de `por_faculdade`, a de `por_bairro` e a de `linhas` é igual a `total_agendamentos`; nomes e contagens batem com o banco. | ⚠️ PARCIAL | BDD: alunos por dia, faculdade e localidade; AC-02. |
 
 ### Seção C — Motoristas, histórico e validação
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU022-API-007 | Motoristas: dias trabalhados, rotas e dia com ida e volta | M1 com ida e volta no mesmo dia e em 3 dias; M2 em duas rotas; M3 inativado depois; M4 sem alocação; período com dias futuros alocados; filtro de faculdade e de bairro. | Dias trabalhados contam datas distintas; ida e volta no mesmo dia = 1; rotas e escala corretas; motorista sem alocação listado. | ⏳ PENDENTE | BDD: dias trabalhados, ida e volta no mesmo dia; AC-07 e AC-08; risco: conta alocações futuras. |
-| CT-HU022-API-008 | Histórico: inativar faculdade, bairro, rota e motorista não apaga períodos anteriores | Relatório do período D1 a D5 consultado antes e depois de inativar a IFCE, o bairro Campo Velho, a P2 e o motorista M2. | Os números e os nomes do período continuam iguais depois das inativações. | ⏳ PENDENTE | BDD: períodos anteriores continuam exibindo o cadastro inativado (RN-004). |
-| CT-HU022-API-009 | Validação do período e dos parâmetros; sem dados | Final anterior à inicial; mesma data; datas ausentes; `2026-02-30`; `01/12/2026`; faculdade e bairro `0` e `-1`; período de 10 anos; período futuro; dia sem operação; sem dados em cada tipo. | 422 com campos indicados; mesma data aceita; sem erro 500; sem dados com a mensagem do requisito; período longo responde em tempo razoável. | ⏳ PENDENTE | BDD: data final anterior; mesmo dia; sem dados; AC-04 e AC-05. |
+| CT-HU022-API-007 | Motoristas: dias trabalhados, rotas e dia com ida e volta | M1 com ida e volta no mesmo dia e em 3 dias; M2 em duas rotas; M3 inativado depois; M4 sem alocação; período com dias futuros alocados; filtro de faculdade e de bairro. | Dias trabalhados contam datas distintas; ida e volta no mesmo dia = 1; rotas e escala corretas; motorista sem alocação listado. | ⚠️ PARCIAL | BDD: dias trabalhados, ida e volta no mesmo dia; AC-07 e AC-08; risco: conta alocações futuras. |
+| CT-HU022-API-008 | Histórico: inativar faculdade, bairro, rota e motorista não apaga períodos anteriores | Relatório do período D1 a D5 consultado antes e depois de inativar a IFCE, o bairro Campo Velho, a P2 e o motorista M2. | Os números e os nomes do período continuam iguais depois das inativações. | ✅ PASSOU | BDD: períodos anteriores continuam exibindo o cadastro inativado (RN-004). |
+| CT-HU022-API-009 | Validação do período e dos parâmetros; sem dados | Final anterior à inicial; mesma data; datas ausentes; `2026-02-30`; `01/12/2026`; faculdade e bairro `0` e `-1`; período de 10 anos; período futuro; dia sem operação; sem dados em cada tipo. | 422 com campos indicados; mesma data aceita; sem erro 500; sem dados com a mensagem do requisito; período longo responde em tempo razoável. | ⚠️ PARCIAL | BDD: data final anterior; mesmo dia; sem dados; AC-04 e AC-05. |
 
 ### Seção D — Exportação e acesso
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU022-API-010 | Exportar em PDF e em planilha com os mesmos filtros e totais | Exportar o período D1 a D5 nos dois formatos e nos três tipos, com e sem filtro, sem dados, com muitos dias e com nomes especiais (acentos, `=SOMA(1+1)`, nomes longos); formato inválido. | Arquivos válidos com `Content-Type` e nome certos, mesmos totais e filtros da consulta e mensagem de nenhum dado quando for o caso. | ⏳ PENDENTE | BDD: exportação; AC-03; risco: nomes que começam com `=` na planilha e rótulos truncados no PDF. |
-| CT-HU022-API-011 | Autenticação e perfis sem acesso ao relatório e à exportação | GET do relatório e da exportação sem token, com token inválido, aluno, representante e administrador (controle). | 401 sem credencial válida; 403 para aluno e representante nos dois endpoints; administrador com acesso; nada alterado. | ⏳ PENDENTE | BDD: API nega a geração e a exportação; sem token; RN-006. |
+| CT-HU022-API-010 | Exportar em PDF e em planilha com os mesmos filtros e totais | Exportar o período D1 a D5 nos dois formatos e nos três tipos, com e sem filtro, sem dados, com muitos dias e com nomes especiais (acentos, `=SOMA(1+1)`, nomes longos); formato inválido. | Arquivos válidos com `Content-Type` e nome certos, mesmos totais e filtros da consulta e mensagem de nenhum dado quando for o caso. | ❌ FALHOU | BDD: exportação; AC-03; risco: nomes que começam com `=` na planilha e rótulos truncados no PDF. |
+| CT-HU022-API-011 | Autenticação e perfis sem acesso ao relatório e à exportação | GET do relatório e da exportação sem token, com token inválido, aluno, representante e administrador (controle). | 401 sem credencial válida; 403 para aluno e representante nos dois endpoints; administrador com acesso; nada alterado. | ✅ PASSOU | BDD: API nega a geração e a exportação; sem token; RN-006. |
 
 ## Detalhamento dos casos
 
@@ -103,8 +103,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- HTTP 200 no período fechado de 23 a 27/11/2026: 19 agendamentos ativos, 6 embarques, 4 faltas e 9 pendentes, iguais à contagem independente no PostgreSQL. Reserva cancelada com presença fora do total; reserva sem alocação incluída em “Sem rota alocada”. Linhas por dia/rota, ordenação, identidade dos totais, emissor, data America/Fortaleza e rota de maior demanda conferidos. Consultas não alteraram as 11 tabelas observadas.
+- Status: ✅ Passou.
 
 ---
 
@@ -128,8 +128,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Códigos geral/agendamentos_embarques/motoristas, rótulos “Agendamentos e embarques”/“Motoristas” e ausência de tipo retornaram 200. Rótulos equivaleram aos códigos; omissão equivaleram a geral. Os blocos de agendamentos e motoristas apareceram apenas nos tipos correspondentes; xyz retornou 422. geral foi registrado como extensão do contrato, sem desconsiderar os dois tipos exigidos.
+- Status: ✅ Passou.
 
 ---
 
@@ -155,8 +155,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Filtros UFC/IFCE e faculdade inexistente conferidos por SQL com destino na ida/origem na volta, deduplicando a reserva após selecionar o trecho correspondente. Faculdade 99999: 200 vazio, mensagem exata e rótulo “Faculdade 99999”. Em D1, IFCE teve 1 reserva no agrupamento geral e 2 com filtro IFCE: a reserva C da ida UFC/volta IFCE entra no filtro, mas o agrupamento sem filtro atribui somente à ida. A exigência de contar nos dois grupos é inferida e conflita com soma única do CT-006; aguardando PO, sem defeito presumido.
+- Status: ⚠️ Parcial.
 
 ---
 
@@ -180,8 +180,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Centro, Campo Velho, Planalto e bairro inexistente conferidos contra SQL pelos pontos de embarque/desembarque reais. bairroId/localidadeId equivaleram isoladamente e juntos com o mesmo valor; valores divergentes retornaram 422 com a mensagem exata. Seis combinações faculdade/bairro usaram ambos os critérios no mesmo trecho e bateram com o banco, sem cruzar a faculdade da ida com o bairro da volta.
+- Status: ✅ Passou.
 
 ---
 
@@ -206,8 +206,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Cinco dias conferidos: (agendados/presentes/faltas/pendentes) 7/2/2/3, 3/0/0/3, 3/2/1/0, 3/1/1/1 e 3/1/0/2. Só PRESENTE contou como embarque; taxas totais e por linha bateram com SQL, incluindo 66,7%, 33,3% e zero sem divisão por zero. Reserva de ida e volta com presença contou uma vez, conforme esperado explícito; essa verificação não homologa presença independente dos trechos.
+- Status: ✅ Passou.
 
 ---
 
@@ -231,8 +231,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- As somas de linhas, por_faculdade e por_bairro foram 19, iguais ao total de reservas. Categorias e ordenação conferidas contra SQL com uma atribuição por reserva. Fixture legada de H/D2 com IES/ponto nulos apareceu em “Sem faculdade”, “Sem bairro” e “Sem rota alocada”; cancelada não entrou. A categoria da volta da reserva mista não aparece no agrupamento geral; definir com o PO a atribuição múltipla antes de classificar defeito. Caso parcial, sem aprovação integral dessa regra.
+- Status: ⚠️ Parcial.
 
 ---
 
@@ -259,8 +259,9 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Dias distintos, rotas e escala conferidos por SQL. M1: 3 dias; ida/volta em D1 contaram 1. M2: 2 dias em duas rotas; M4: zero e “Sem alocação no período”. M3 inativado pela API manteve seus 2 dias com sufixo “(Inativo)”, depois reativado. Filtros por faculdade/bairro preservaram somente as rotas correspondentes, mantendo motoristas sem escala com zero. Ao incluir 02/12/2026 no período, M1 passou para 4 dias por contar uma escala futura: o esperado de excluir futuro é inferido e aguarda PO.
+- Período que inclui 2026-12-02: M1 passou de 3 para 4 dias, pois conta escala futura. Excluir dias futuros é esperado inferido e aguarda PO. Todos os motoristas continuam listados com zero quando fora do filtro.
+- Status: ⚠️ Parcial.
 
 ---
 
@@ -285,8 +286,10 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Consulta antes/depois da inativação de P2, IFCE, Campo Velho e M2, uma entidade por vez: totais, linhas, categorias e motoristas preservados, apenas com o sufixo esperado do motorista inativo. Filtros pela faculdade/bairro inativos continuaram devolvendo o histórico. Dependências e eventuais fixtures estão nas observações; ao fim, cadastros reativados e resposta de referência restabelecida.
+- Inativação bairros recusada 409; fixture PC008 aplicada para consultar histórico.
+- IFCE reativada por fixture SQL no banco isolado; estado restaurado conferido. O endpoint de ativação desse cadastro é /ativar.
+- Status: ✅ Passou.
 
 ---
 
@@ -311,8 +314,10 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Período invertido retornou 422 com mensagem exata e fields dataInicio/dataFim; mesmo dia aceito. Datas ausentes/inexistentes/mal formatadas e ids 0/-1/abc em faculdadeId/localidadeId/bairroId retornaram 422 sem gravação ou 500. Período de dez anos medido abaixo. Sábado sem operação e período futuro sem escala retornaram a mensagem exata de nenhum dado e totais zero nos três tipos. geral/motoristas mantiveram quatro motoristas com zero dias, coerente com CT-007 e divergente da expectativa de listas totalmente vazias do CT-009: alinhamento do oráculo pendente, sem bug presumido só por essa lista.
+- Período de 10 anos: 27.98 ms, 3525 bytes; limite máximo de período não definido.
+- Sem dados, geral/motoristas mantêm quatro motoristas com zero dias, coerente com CT007, enquanto CT009 pede listas vazias. Divergência do oráculo sem violação AC04 demonstrada: mensagem e números corretos. Não abrir defeito apenas por essa lista.
+- Status: ⚠️ Parcial.
 
 ---
 
@@ -340,8 +345,15 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- PDF e XLSX obtidos por HTTP real e inspecionados fora do repositório. Conteúdo, filtros, cabeçalhos, nomes, abas, totais, paginação, ausência de dados e textos especiais foram comparados com a consulta. Falhas e medições específicas estão nas observações e na tabela de defeitos abaixo; nenhuma fórmula foi executada.
+- Cadastro regular recusou nome de rota =SOMA(1+1) com 422; não houve alteração. Variação de fórmula usa somente fixture legada de faculdade, explicitamente prevista no CT010, sem alegar entrada aceita pelo CRUD atual.
+- 30 exportações válidas: 15 PDF e 15 XLSX, incluindo três tipos, filtros, ausência de dados, nomes longos/acentos e fixture legada com =. XLSX conferido com openpyxl, PDF com Poppler (texto, datas/números de todas as linhas e paginação).
+- Planilha: nome de faculdade =SOMA(1+1), semeado como dado legado e restaurado, virou célula de fórmula; cadastro regular recusou esse texto como nome de rota. Fórmula não foi executada.
+- PDF do tipo motoristas sem operação omitiu a mensagem de nenhum dado devolvida pela consulta. Demais cabeçalhos, nomes de arquivo, abas, números e linhas foram conferidos; arquivos apenas temporários fora do Git.
+- Maior duração das exportações: 110.54 ms. Massa adicional: 42 dias úteis em intervalo de 60 dias (22/08 a 20/10/2026), criada por API e movida ao histórico por fixture PC-04/05.
+- Renderização do PDF conferida: nome longo ficou completo no detalhamento, mas o card “Rota com maior demanda” mostrou só duas linhas, sem reticências/aviso. O filtro de campus usa reticências explícitas; essa limitação sinalizada foi registrada sem confundir com o corte silencioso do card.
+- Defeitos: [#573](https://github.com/GOUOCE/GOUCE-app/issues/573), [#574](https://github.com/GOUOCE/GOUCE-app/issues/574) e [#575](https://github.com/GOUOCE/GOUCE-app/issues/575), com JSON das falhas no corpo das issues.
+- Status: ❌ Falhou.
 
 ---
 
@@ -364,8 +376,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Consulta e exportações PDF/XLSX: sem token e token inválido retornaram 401; aluno aprovado e representante promovido retornaram 403, sem dados do relatório ou arquivo. Administrador teve consulta 200; controles de exportação estão no CT-010. Nenhuma consulta/exportação alterou as 11 tabelas observadas.
+- Status: ✅ Passou.
 
 ---
 
@@ -390,11 +402,27 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 | Caso | Defeito | Issue |
 | --- | --- | --- |
-| — | Nenhuma execução realizada. Os riscos de leitura estão no [guia de execução da API](README.md). | — |
+| 010 | Nome legado de faculdade é serializado como fórmula no XLSX | [#573](https://github.com/GOUOCE/GOUCE-app/issues/573) |
+| 010 | PDF de motoristas sem operação omite a mensagem de nenhum dado | [#574](https://github.com/GOUOCE/GOUCE-app/issues/574) |
+| 010 | Card do PDF corta silenciosamente o nome longo da rota de maior demanda | [#575](https://github.com/GOUOCE/GOUCE-app/issues/575) |
 
 ## Observações gerais
 
 - Referências: [requisitos, seção 7.7.2](../../../../../docs/requisitos.md), [BDD HU-022](../../../../../bdd/features/epico-06/HU-022.feature) e [README do BDD do épico 06](../../../../../bdd/features/epico-06/README.md). Mensagens de API vêm do código; as de interface vêm dos requisitos ou das telas.
 - O README do BDD do épico 06 ainda diz que não há API da HU-022; a API está na `develop` (PR #560) e o front no PR #540. Quando houver divergência, o requisito prevalece e a divergência é registrada.
 - O embarque depende da presença da HU-021, registrada só no dia da viagem; para períodos fechados a LLM usa fixture documentada no banco isolado.
-- Nenhum caso foi executado nesta entrega. Preencher os resultados por variação, sem confundir defeito reproduzido, risco de leitura e dependência ausente.
+- Execução por HTTP e banco reais em 30/11/2026; resultados por variação acima. Esperados inferidos pendentes não foram convertidos em aprovação ou defeito presumido.
+
+## Registro desta execução
+
+Base executada: develop `5615e10deaf52cd3728f741c3215a7fb020b3dd4`, branch própria `test/execucao-api-hu-022`. Imagem da mesma revisão com dependências declaradas, API e PostgreSQL reais em stack exclusiva na porta 8122, MinIO e segredos próprios; migrations Alembic até `88_create_avisos`. O head 87 do planejamento foi superado pela develop. Sem `create_all`, mocks ou alterações de produto/relógio. Checkout principal e outras stacks preservados.
+
+Cadastros, promoção do representante, reservas, cancelamento, distribuição e escala foram preparados pela API. Usuários aprovados/documentos sintéticos foram semeados. PC-04/05: reservas e alocações criadas para 07 a 11/12 foram movidas para o período fechado 23 a 27/11/2026; presenças históricas foram definidas no banco isolado. H/D2 teve IES/ponto nulos por fixture legada explícita para verificar categorias ausentes. A reserva cancelada foi mantida com presença apenas na fixture histórica para provar sua exclusão. Há também uma escala futura de M1 em 02/12, usada somente na variação correspondente.
+
+O oráculo SQL lê os dois trechos reais de cada reserva, aplica os filtros ao mesmo trecho e só depois deduplica por agendamento; conta os estados diretamente e compara totais/linhas/categorias. Não chama serviços do produto para calcular esperados. Reservas com dois trechos da mesma faculdade contam uma vez; a atribuição em múltiplas categorias de uma reserva mista permanece pendente do PO. Leituras/recusas compararam snapshots de 11 tabelas em conexões novas.
+
+Somente falhas confirmadas possuem JSON diretamente no corpo de issues do GitHub. Nenhuma pasta de execução/evidência nem arquivo JSON de evidência foi adicionado ao repositório. Scripts, segredos e arquivos exportados inspecionados ficaram temporariamente fora do Git. Os 10 casos de UI não foram executados.
+
+Chamadas HTTP reais, incluindo preparação, controles e exportações: **302**.
+
+As três issues foram classificadas como bug/API/Back/HU-022/Não bloqueante e atribuídas a `jovirds`, autor do backend no PR #560. O corte do card foi conferido no PDF renderizado; o nome completo permaneceu no detalhamento, sem perda das linhas. A fórmula veio de fixture legada prevista, sem alegar aceitação pelo cadastro regular e sem executar/recalcular a expressão. Ao fim, cadastros/nomes/campus/siglas foram restaurados e a matriz 19/6/4/9 reconferida por HTTP e SQL.

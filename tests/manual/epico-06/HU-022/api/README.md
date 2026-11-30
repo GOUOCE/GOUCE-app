@@ -1,6 +1,6 @@
 # Como executar os testes manuais de API — HU-022
 
-Execução pela **LLM**, com revisão de **Cauan Ricardo**. [Suíte de API: 11 casos](API-HU-022.md). A [UI tem 10 casos](../ui/UI-HU-022.md) para execução manual por Cauan. Nenhum caso foi executado nesta entrega.
+Execução pela **LLM**, com revisão de **Cauan Ricardo**. Em **30/11/2026**, os [11 casos de API](API-HU-022.md) foram abordados: **6 passaram, 1 falhou e 4 ficaram parciais**. Os [10 casos de UI](../ui/UI-HU-022.md) continuam pendentes de execução manual por Cauan.
 
 ## Base e fontes
 
@@ -9,7 +9,7 @@ Planejamento na branch `test/planejamento-api-ui-hu-022`, com entrega para `deve
 ## 1. Preparar a execução
 
 1. Quando a execução for solicitada, criar a branch própria de testes e registrar o commit exato do build.
-2. Usar API e PostgreSQL reais em stack isolada com as migrations da `develop` (head `87_indice_relatorio_transporte`). Anotar URL, SHA, data/fuso e revisão aplicada.
+2. Usar API e PostgreSQL reais em stack isolada com as migrations da `develop`. O planejamento usou head `87_indice_relatorio_transporte`; a execução em `5615e10d` aplicou `88_create_avisos`. Anotar URL, SHA, data/fuso e revisão aplicada.
 3. Confirmar no OpenAPI as rotas `/relatorios/transporte-universitario` e `/relatorios/transporte-universitario/exportacao`, por HTTP.
 4. Obter os tokens em `POST /auth/login` e manter fora do Git.
 
@@ -29,13 +29,13 @@ Cadastrar pela API administrativa as IES UFC e IFCE, os bairros e pontos, as rot
 
 Preencher ambiente/commit, última execução, resultado obtido por variação, status, resumo, totais e defeitos. Usar ✅ passou, ❌ falhou, ⚠️ parcial, 🚫 bloqueado e ⏳ pendente; registrar a dependência específica quando impedir uma parte.
 
-Guardar a evidência da execução em **um JSON simples**, quando houver resultados reais. Não criar pastas de executor/evidências nem incluir credenciais, tokens ou dados pessoais. Preparar relatos reproduzidos em `api/issues/` pelo [modelo de API](../../../modelos/ISSUE-BUG-API.md), vinculando a issue quando publicada. Os esperados não devem ser ajustados para fazer um caso passar.
+Registrar **somente evidências de falhas confirmadas**, em JSON simples diretamente no corpo da issue do GitHub, seguindo o [modelo de API](../../../modelos/ISSUE-BUG-API.md). Por solicitação de Cauan, não criar `api/issues/`, pastas de execução/evidência ou arquivos JSON de evidência no repositório. Os arquivos exportados para inspeção ficam temporariamente fora do Git. Não incluir credenciais, tokens ou dados pessoais. Preservar os esperados quando a implementação divergir; não abrir defeito apenas por uma regra inferida ainda pendente.
 
 Commits seguem o [CONTRIBUTING](../../../../../docs/CONTRIBUTING.md), com autoria de Cauan e sem coautoria. Depois da revisão e integração do planejamento em `develop`, criar a branch própria de execução da HU; não registrar aprovação de caso por leitura do código.
 
 ## Riscos mapeados no código
 
-Os riscos abaixo vêm da leitura do código e orientam a execução. **Não são defeitos reproduzidos**: cada um só vira defeito depois de confirmado por HTTP ou na tela, com relato e issue.
+Os riscos abaixo foram levantados no planejamento. As falhas confirmadas por HTTP e inspeção dos arquivos estão relacionadas no registro ao fim deste guia; os demais itens permanecem hipóteses ou pendências de regra, sem aprovação por leitura.
 
 | Risco | Evidência de leitura | Cobertura |
 | --- | --- | --- |
@@ -58,3 +58,60 @@ Os riscos abaixo vêm da leitura do código e orientam a execução. **Não são
 - **Massa:** HU-013 (reservas), HU-016 (distribuição), HU-017 (escala), HU-021 (presença) e cadastros de faculdade, bairro, rota e motorista; o período fechado exige fixture de datas e presenças no banco isolado.
 - A HU-021 deve ser executada antes ou ter dados reais: sem presença registrada todos os embarques ficam zerados.
 - Registrar cada parte verificada, falha ou impedimento; não aprovar caso inteiro quando houver impedimento.
+
+## Execução real — 30/11/2026
+
+Branch `test/execucao-api-hu-022`, criada da develop atualizada `5615e10deaf52cd3728f741c3215a7fb020b3dd4`. Stack `atu-qa-hu022`, HTTP real na porta 8122, PostgreSQL 15.17 e MinIO próprios, banco `hu022_qa`, Alembic `88_create_avisos`, America/Fortaleza. Imagem da mesma revisão com as dependências declaradas. Sem mock, `create_all`, mudança de produto ou relógio. Checkout principal e outras stacks preservados.
+
+Foram **302 chamadas HTTP reais**, incluindo preparação, controles, consultas e exportações. Cadastros, promoção do representante, reservas, cancelamento, distribuição e escala usaram os endpoints reais. Usuários aprovados/documentos sintéticos foram semeados. PC-04/05: reservas e alocações criadas para 07 a 11/12 foram movidas para 23 a 27/11 e receberam presenças históricas no banco isolado. Matriz principal: **19 reservas ativas, 6 presentes, 4 faltas e 9 pendentes**. Uma reserva cancelada com presença foi excluída; uma reserva legada de H/D2 com IES/ponto nulos apareceu nas categorias ausentes.
+
+As consultas independentes não chamaram os serviços do produto. A contagem bruta por dia usou:
+
+```sql
+SELECT data, COUNT(*) AS agendados,
+       COUNT(*) FILTER (WHERE presenca_status = 'PRESENTE') AS presentes,
+       COUNT(*) FILTER (WHERE presenca_status = 'FALTA') AS faltas,
+       COUNT(*) FILTER (WHERE presenca_status = 'PENDENTE') AS pendentes
+FROM agendamento
+WHERE status = 'ATIVO' AND data BETWEEN :inicio AND :fim
+GROUP BY data ORDER BY data;
+```
+
+Para filtrar, o oráculo expandiu os trechos reais e aplicou faculdade e bairro ao **mesmo trecho**:
+
+```sql
+SELECT a.id, a.data, a.presenca_status, t.turno,
+       t.ies_id, p.bairro_id, ad.rota_id
+FROM agendamento a
+CROSS JOIN LATERAL (
+  VALUES ('ida', a.usa_ida, a.ies_destino_id, a.ponto_embarque_id),
+         ('volta', a.usa_volta, a.ies_origem_id, a.ponto_desembarque_id)
+) AS t(turno, usa, ies_id, ponto_id)
+LEFT JOIN ponto_de_parada p ON p.ponto_id = t.ponto_id
+LEFT JOIN alocacao_aluno aa
+  ON aa.agendamento_id = a.id AND aa.turno = t.turno AND aa.status = 'ALOCADO'
+LEFT JOIN alocacao_diaria ad
+  ON ad.id = aa.alocacao_diaria_id AND ad.data = a.data
+WHERE a.status = 'ATIVO' AND a.data BETWEEN :inicio AND :fim AND t.usa = TRUE
+  AND (:faculdade IS NULL OR t.ies_id = :faculdade)
+  AND (:bairro IS NULL OR p.bairro_id = :bairro)
+ORDER BY a.id, t.turno;
+```
+
+Após selecionar os trechos correspondentes, o oráculo deduplicou por agendamento, priorizando ida quando ambos correspondiam, e agrupou status/data/rota. A necessidade de atribuir uma reserva mista aos dois grupos permanece pendente, sem alterar o esperado do roteiro. Dias de motorista vieram de `COUNT(DISTINCT alocacao_diaria.data)` e rotas efetivamente escaladas no período, com os vínculos de faculdade/bairro; ida e volta do mesmo dia contaram uma vez. Leituras/recusas compararam 11 tabelas em conexões novas.
+
+Foram inspecionados **15 PDF e 15 XLSX**: três tipos, sem filtro, UFC, IFCE/Campo, sem operação, nomes longos e dado legado com `=`. XLSX foi lido com openpyxl, conferindo abas, filtros, totais, linhas, categorias, motoristas e tipos das células. PDF foi lido com Poppler, comparando datas/números de todas as linhas, textos e rodapés; houve também inspeção das páginas renderizadas. Isso verifica o arquivo retornado pela API, sem homologar a UI do aplicativo.
+
+Massa adicional de paginação: **42 dias úteis** em intervalo de **60 dias** (22/08 a 20/10/2026), criada com reservas/distribuições pela API e movida ao passado por fixture. PDF de **duas páginas**, com as 42 linhas preservadas. Maior duração das exportações: **110,54 ms**; período de dez anos: **27,98 ms / 3.525 bytes**, antes da massa adicional. Medições funcionais locais, sem representar teste de carga.
+
+| Falha confirmada | Caso | Issue |
+| --- | --- | --- |
+| Nome legado de faculdade vira fórmula em oito células do XLSX | 010 | [#573](https://github.com/GOUOCE/GOUCE-app/issues/573) |
+| PDF de motoristas sem operação omite mensagem presente na consulta/XLSX | 010 | [#574](https://github.com/GOUOCE/GOUCE-app/issues/574) |
+| Card do PDF corta nome longo sem aviso; detalhamento mantém o nome completo | 010 | [#575](https://github.com/GOUOCE/GOUCE-app/issues/575) |
+
+Issues classificadas como API/Back/HU-022/Não bloqueante e atribuídas a `jovirds`, autor do backend no PR #560. Apenas o JSON das falhas foi publicado no corpo das issues, com metadados e SHA-256 dos arquivos inspecionados; sem binários/evidências no Git. O texto `=SOMA(1+1)` foi fixture legada prevista; o cadastro regular recusou esse valor como nome de rota. Nenhuma fórmula foi executada/recalculada e não se alega entrada aceita pelo cadastro atual.
+
+Parciais explícitas: atribuição única versus múltipla de reserva mista por faculdade/bairro (003/006); contar escala futura como dia trabalhado (007); motoristas zerados mantidos em relatório sem dados (009, conflito entre esperados dos CT-007/009). Mensagem e números sem dados foram atendidos; a lista não foi classificada como defeito presumido. Os quatro casos não receberam aprovação integral.
+
+Histórico preservado após inativar P2, IFCE, Campo Velho e M2. Bairro com dependência retornou 409; a fixture PC-008 permitiu cobrir o estado inativo. IFCE foi reativada por fixture SQL. Todos os cadastros, nomes, siglas e campus foram restaurados e conferidos ao fim; o período principal voltou a 19/6/4/9 por HTTP/SQL. A escala futura de controle e as massas históricas permanecem apenas no banco isolado. Scripts, segredos e arquivos temporários ficaram fora do Git. Os 10 casos de UI continuam pendentes; a HU-021 tem entrega própria no PR #572.
