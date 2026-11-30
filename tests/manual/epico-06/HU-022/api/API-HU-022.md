@@ -12,16 +12,16 @@
 | Base do planejamento | `develop` `9f1af2ec` (módulo `backend/src/modulos/relatorios/`, PR #560, migration `87_indice_relatorio_transporte`); front do [PR #540](https://github.com/GOUOCE/GOUCE-app/pull/540), branch `feature/front-hu022`, commit `adc681bf`, ainda aberto |
 | Branch de planejamento | `test/planejamento-api-ui-hu-022`, com entrega para `develop` |
 | Revisão do planejamento | 30/11/2026 — requisitos 7.7.2 (HU-022), BDD `HU-022.feature` e leitura do código da `develop` |
-| Ambiente | HTTP real `http://127.0.0.1:8122`; develop `5615e10deaf52cd3728f741c3215a7fb020b3dd4`; stack `atu-qa-hu022`; PostgreSQL 15.17, banco `hu022_qa`, Alembic `88_create_avisos`; America/Fortaleza |
+| Ambiente | HTTP real `http://127.0.0.1:8222`; correção `a7b16f5305661a8860a4383139c7be48cb000a4b`; stack `atu-qa-hu022-fix`; PostgreSQL 15.17, banco `hu022fix_qa`, Alembic `89_rodizio_ativo_unico`; America/Fortaleza |
 | Total de casos | 11 |
-| Última execução | 30/11/2026 — branch `test/execucao-api-hu-022`, criada da develop atualizada |
+| Última execução | 30/11/2026 — reteste na branch `fix/api-hu-022`, criada da develop `254e6acec` |
 | Testador | LLM — execução de API; Cauan Ricardo — revisão |
 
 ## Resultado geral
 
 | Situação | Total | ✅ Passaram | ❌ Falharam | ⚠️ Parciais | 🚫 Bloqueados | ⏳ Pendentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Executada com resultados por variação | 11 | 6 | 1 | 4 | 0 | 0 |
+| Retestada com resultados por variação | 11 | 7 | 0 | 4 | 0 | 0 |
 
 ## Pré-condições
 
@@ -74,7 +74,7 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU022-API-010 | Exportar em PDF e em planilha com os mesmos filtros e totais | Exportar o período D1 a D5 nos dois formatos e nos três tipos, com e sem filtro, sem dados, com muitos dias e com nomes especiais (acentos, `=SOMA(1+1)`, nomes longos); formato inválido. | Arquivos válidos com `Content-Type` e nome certos, mesmos totais e filtros da consulta e mensagem de nenhum dado quando for o caso. | ❌ FALHOU | BDD: exportação; AC-03; risco: nomes que começam com `=` na planilha e rótulos truncados no PDF. |
+| CT-HU022-API-010 | Exportar em PDF e em planilha com os mesmos filtros e totais | Exportar o período D1 a D5 nos dois formatos e nos três tipos, com e sem filtro, sem dados, com muitos dias e com nomes especiais (acentos, `=SOMA(1+1)`, nomes longos); formato inválido. | Arquivos válidos com `Content-Type` e nome certos, mesmos totais e filtros da consulta e mensagem de nenhum dado quando for o caso. | ✅ PASSOU | BDD: exportação; AC-03; risco: nomes que começam com `=` na planilha e rótulos truncados no PDF. |
 | CT-HU022-API-011 | Autenticação e perfis sem acesso ao relatório e à exportação | GET do relatório e da exportação sem token, com token inválido, aluno, representante e administrador (controle). | 401 sem credencial válida; 403 para aluno e representante nos dois endpoints; administrador com acesso; nada alterado. | ✅ PASSOU | BDD: API nega a geração e a exportação; sem token; RN-006. |
 
 ## Detalhamento dos casos
@@ -315,7 +315,7 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 **Resultado obtido**
 
 - Período invertido retornou 422 com mensagem exata e fields dataInicio/dataFim; mesmo dia aceito. Datas ausentes/inexistentes/mal formatadas e ids 0/-1/abc em faculdadeId/localidadeId/bairroId retornaram 422 sem gravação ou 500. Período de dez anos medido abaixo. Sábado sem operação e período futuro sem escala retornaram a mensagem exata de nenhum dado e totais zero nos três tipos. geral/motoristas mantiveram quatro motoristas com zero dias, coerente com CT-007 e divergente da expectativa de listas totalmente vazias do CT-009: alinhamento do oráculo pendente, sem bug presumido só por essa lista.
-- Período de 10 anos: 27.98 ms, 3525 bytes; limite máximo de período não definido.
+- Período de 10 anos no reteste: 21.43 ms, 3525 bytes; limite máximo de período não definido.
 - Sem dados, geral/motoristas mantêm quatro motoristas com zero dias, coerente com CT007, enquanto CT009 pede listas vazias. Divergência do oráculo sem violação AC04 demonstrada: mensagem e números corretos. Não abrir defeito apenas por essa lista.
 - Status: ⚠️ Parcial.
 
@@ -345,15 +345,16 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 
 **Resultado obtido**
 
-- PDF e XLSX obtidos por HTTP real e inspecionados fora do repositório. Conteúdo, filtros, cabeçalhos, nomes, abas, totais, paginação, ausência de dados e textos especiais foram comparados com a consulta. Falhas e medições específicas estão nas observações e na tabela de defeitos abaixo; nenhuma fórmula foi executada.
-- Cadastro regular recusou nome de rota =SOMA(1+1) com 422; não houve alteração. Variação de fórmula usa somente fixture legada de faculdade, explicitamente prevista no CT010, sem alegar entrada aceita pelo CRUD atual.
+- Reteste em 30/11/2026 no commit `a7b16f5305661a8860a4383139c7be48cb000a4b`: os três defeitos de exportação deixaram de ocorrer. HTTP, MIME, nomes de arquivo, filtros, totais, linhas e recusas foram novamente conferidos.
+- Variação de fórmula usa fixture legada de faculdade prevista no CT010; não representa entrada aceita pelo CRUD atual.
 - 30 exportações válidas: 15 PDF e 15 XLSX, incluindo três tipos, filtros, ausência de dados, nomes longos/acentos e fixture legada com =. XLSX conferido com openpyxl, PDF com Poppler (texto, datas/números de todas as linhas e paginação).
-- Planilha: nome de faculdade =SOMA(1+1), semeado como dado legado e restaurado, virou célula de fórmula; cadastro regular recusou esse texto como nome de rota. Fórmula não foi executada.
-- PDF do tipo motoristas sem operação omitiu a mensagem de nenhum dado devolvida pela consulta. Demais cabeçalhos, nomes de arquivo, abas, números e linhas foram conferidos; arquivos apenas temporários fora do Git.
-- Maior duração das exportações: 110.54 ms. Massa adicional: 42 dias úteis em intervalo de 60 dias (22/08 a 20/10/2026), criada por API e movida ao histórico por fixture PC-04/05.
-- Renderização do PDF conferida: nome longo ficou completo no detalhamento, mas o card “Rota com maior demanda” mostrou só duas linhas, sem reticências/aviso. O filtro de campus usa reticências explícitas; essa limitação sinalizada foi registrada sem confundir com o corte silencioso do card.
-- Defeitos: [#573](https://github.com/GOUOCE/GOUCE-app/issues/573), [#574](https://github.com/GOUOCE/GOUCE-app/issues/574) e [#575](https://github.com/GOUOCE/GOUCE-app/issues/575), com JSON das falhas no corpo das issues.
-- Status: ❌ Falhou.
+- Planilha: nome de faculdade =SOMA(1+1), semeado como dado legado e restaurado, permaneceu texto literal em todas as células, sem fórmulas. Nenhuma fórmula foi executada.
+- PDF do tipo motoristas sem operação preservou a mensagem de nenhum dado devolvida pela consulta, mantendo os motoristas com zero dias. Demais cabeçalhos, nomes de arquivo, abas, números e linhas foram conferidos; arquivos apenas temporários fora do Git.
+- Maior duração das exportações: 89.97 ms. Massa adicional: 42 dias úteis em intervalo de 60 dias (22/08 a 20/10/2026), criada por API e movida ao histórico por fixture PC-04/05.
+- Card de maior demanda preservou o nome completo de 133 caracteres com quebra de linha e altura adaptável. Filtro de campus mantém reticências explícitas já existentes.
+- Renderização do PDF inspecionada: nome completo no card, sem sobreposição; continuação da tabela e rodapés preservados. PDF da massa de 42 dias úteis: duas páginas, sem perda de linhas.
+- Issues corrigidas nesta branch: [#573](https://github.com/GOUOCE/GOUCE-app/issues/573), [#574](https://github.com/GOUOCE/GOUCE-app/issues/574) e [#575](https://github.com/GOUOCE/GOUCE-app/issues/575). A execução inicial falhou; o JSON original permanece nas issues. Integração depende da revisão do PR.
+- Status: ✅ Passou.
 
 ---
 
@@ -398,7 +399,9 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 | RNF-001 — resposta em até 3 s | 003, 009, 010 | — |
 | RNF-012 — consistência dos totais | 001, 006 | UI-003 |
 
-## Defeitos encontrados
+## Defeitos encontrados na execução inicial
+
+Os três foram corrigidos e retestados nesta branch; aguardam revisão e integração. O histórico e as evidências originais permanecem nas issues.
 
 | Caso | Defeito | Issue |
 | --- | --- | --- |
@@ -413,7 +416,7 @@ Todas as chamadas usam o token do administrador, salvo indicação. Os totais es
 - O embarque depende da presença da HU-021, registrada só no dia da viagem; para períodos fechados a LLM usa fixture documentada no banco isolado.
 - Execução por HTTP e banco reais em 30/11/2026; resultados por variação acima. Esperados inferidos pendentes não foram convertidos em aprovação ou defeito presumido.
 
-## Registro desta execução
+## Registro da execução inicial
 
 Base executada: develop `5615e10deaf52cd3728f741c3215a7fb020b3dd4`, branch própria `test/execucao-api-hu-022`. Imagem da mesma revisão com dependências declaradas, API e PostgreSQL reais em stack exclusiva na porta 8122, MinIO e segredos próprios; migrations Alembic até `88_create_avisos`. O head 87 do planejamento foi superado pela develop. Sem `create_all`, mocks ou alterações de produto/relógio. Checkout principal e outras stacks preservados.
 
@@ -426,3 +429,13 @@ Somente falhas confirmadas possuem JSON diretamente no corpo de issues do GitHub
 Chamadas HTTP reais, incluindo preparação, controles e exportações: **302**.
 
 As três issues foram classificadas como bug/API/Back/HU-022/Não bloqueante e atribuídas a `jovirds`, autor do backend no PR #560. O corte do card foi conferido no PDF renderizado; o nome completo permaneceu no detalhamento, sem perda das linhas. A fórmula veio de fixture legada prevista, sem alegar aceitação pelo cadastro regular e sem executar/recalcular a expressão. Ao fim, cadastros/nomes/campus/siglas foram restaurados e a matriz 19/6/4/9 reconferida por HTTP e SQL.
+
+## Reteste das correções — 30/11/2026
+
+Branch `fix/api-hu-022`, criada da develop atualizada `254e6acecdb7f2176812f9e9dd74ae69e56281c8`; código testado `a7b16f5305661a8860a4383139c7be48cb000a4b`. Stack exclusiva `atu-qa-hu022-fix`, API na porta 8222, PostgreSQL 15.17 e MinIO próprios. Banco novo `hu022fix_qa`, criado pelas migrations até `89_rodizio_ativo_unico`. Imagem de dependências existente com o código desta branch montado em somente leitura.
+
+Foram **299 chamadas HTTP reais** para preparar a massa e repetir os 11 casos: **7 passaram, nenhuma falha e 4 parciais**. Matriz principal restaurada e reconferida por HTTP/SQL: **19/6/4/9**. Os métodos e fixtures da execução inicial foram repetidos em banco novo; sem mock ou `create_all` nesta execução HTTP.
+
+Inspeção de **15 PDF e 15 XLSX**, incluindo as três reproduções, nomes longos, ausência de dados e 42 dias úteis em intervalo de 60 dias. Zero células de fórmula; números mantidos como números. Mensagem vazia presente mesmo com motoristas zerados. Card com rota completa de 133 caracteres e altura adaptável. PDF paginado com duas páginas e 42 linhas. Maior exportação: **89,97 ms**. Arquivos retornados pela API conferidos com openpyxl/Poppler e páginas renderizadas; UI permanece pendente.
+
+Complemento automatizado: **18 testes passaram**, incluindo quatro novas regressões de texto literal, mensagem com motoristas cadastrados, nome longo e palavra longa sem ultrapassar a largura. Testes unitários existentes são complementares à execução HTTP, não substituem o banco PostgreSQL migrado. As parciais 003/006/007/009 continuam aguardando alinhamento de regra, sem alterar os esperados. Nenhuma nova falha confirmada; sem nova evidência de sucesso publicada nem pastas/arquivos de evidência no Git.

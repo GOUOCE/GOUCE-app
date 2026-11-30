@@ -1,6 +1,6 @@
 # Como executar os testes manuais de API — HU-022
 
-Execução pela **LLM**, com revisão de **Cauan Ricardo**. Em **30/11/2026**, os [11 casos de API](API-HU-022.md) foram abordados: **6 passaram, 1 falhou e 4 ficaram parciais**. Os [10 casos de UI](../ui/UI-HU-022.md) continuam pendentes de execução manual por Cauan.
+Execução pela **LLM**, com revisão de **Cauan Ricardo**. No reteste de **30/11/2026**, os [11 casos de API](API-HU-022.md) foram repetidos: **7 passaram, nenhuma falha e 4 ficaram parciais**. A execução inicial registrou 6 aprovados, 1 falha e 4 parciais. Os [10 casos de UI](../ui/UI-HU-022.md) continuam pendentes de execução manual por Cauan.
 
 ## Base e fontes
 
@@ -33,7 +33,7 @@ Registrar **somente evidências de falhas confirmadas**, em JSON simples diretam
 
 Commits seguem o [CONTRIBUTING](../../../../../docs/CONTRIBUTING.md), com autoria de Cauan e sem coautoria. Depois da revisão e integração do planejamento em `develop`, criar a branch própria de execução da HU; não registrar aprovação de caso por leitura do código.
 
-## Riscos mapeados no código
+## Riscos mapeados no código do planejamento
 
 Os riscos abaixo foram levantados no planejamento. As falhas confirmadas por HTTP e inspeção dos arquivos estão relacionadas no registro ao fim deste guia; os demais itens permanecem hipóteses ou pendências de regra, sem aprovação por leitura.
 
@@ -59,7 +59,7 @@ Os riscos abaixo foram levantados no planejamento. As falhas confirmadas por HTT
 - A HU-021 deve ser executada antes ou ter dados reais: sem presença registrada todos os embarques ficam zerados.
 - Registrar cada parte verificada, falha ou impedimento; não aprovar caso inteiro quando houver impedimento.
 
-## Execução real — 30/11/2026
+## Execução real inicial — 30/11/2026
 
 Branch `test/execucao-api-hu-022`, criada da develop atualizada `5615e10deaf52cd3728f741c3215a7fb020b3dd4`. Stack `atu-qa-hu022`, HTTP real na porta 8122, PostgreSQL 15.17 e MinIO próprios, banco `hu022_qa`, Alembic `88_create_avisos`, America/Fortaleza. Imagem da mesma revisão com as dependências declaradas. Sem mock, `create_all`, mudança de produto ou relógio. Checkout principal e outras stacks preservados.
 
@@ -115,3 +115,11 @@ Issues classificadas como API/Back/HU-022/Não bloqueante e atribuídas a `jovir
 Parciais explícitas: atribuição única versus múltipla de reserva mista por faculdade/bairro (003/006); contar escala futura como dia trabalhado (007); motoristas zerados mantidos em relatório sem dados (009, conflito entre esperados dos CT-007/009). Mensagem e números sem dados foram atendidos; a lista não foi classificada como defeito presumido. Os quatro casos não receberam aprovação integral.
 
 Histórico preservado após inativar P2, IFCE, Campo Velho e M2. Bairro com dependência retornou 409; a fixture PC-008 permitiu cobrir o estado inativo. IFCE foi reativada por fixture SQL. Todos os cadastros, nomes, siglas e campus foram restaurados e conferidos ao fim; o período principal voltou a 19/6/4/9 por HTTP/SQL. A escala futura de controle e as massas históricas permanecem apenas no banco isolado. Scripts, segredos e arquivos temporários ficaram fora do Git. Os 10 casos de UI continuam pendentes; a HU-021 tem entrega própria no PR #572.
+
+## Reteste das correções — 30/11/2026
+
+Código `a7b16f5305661a8860a4383139c7be48cb000a4b`, branch `fix/api-hu-022`, base develop `254e6acec`. Ambiente novo na porta 8222: stack `atu-qa-hu022-fix`, banco `hu022fix_qa`, PostgreSQL 15.17, MinIO próprio e migrations até `89_rodizio_ativo_unico`. Imagem de dependências reaproveitada com fonte desta branch montada em somente leitura. A preparação, os oráculos SQL e as fixtures documentadas acima foram repetidos no banco novo.
+
+**299 chamadas HTTP reais; 7 casos passaram, 0 falharam e 4 ficaram parciais.** Os 15 PDF e 15 XLSX foram inspecionados novamente. A fixture legada com `=SOMA(1+1)` permaneceu texto em todas as células e os totais permaneceram numéricos (#573). PDF de motoristas sem operação exibiu a mensagem exata, preservando os quatro motoristas zerados (#574). O card preservou o nome completo de 133 caracteres com quebra de linha e altura adaptável (#575). A inspeção das páginas renderizadas confirmou ausência de corte/sobreposição; massa de 42 dias úteis paginou em duas páginas sem perder linhas. Maior exportação: **89,97 ms**; consulta de dez anos: **21,43 ms / 3.525 bytes**. Medições locais funcionais.
+
+Os **18 testes automatizados dos relatórios passaram**, incluindo quatro regressões novas. Os resultados esperados foram preservados; permanecem parciais 003/006/007/009 pelos mesmos motivos de regra. Cadastros/nome/sigla/campus restaurados, matriz principal **19/6/4/9** reconferida por HTTP/SQL e demais stacks/checkout principal preservados. Issues corrigidas nesta branch, aguardando revisão e integração. Sem UI executada e sem binários, scripts temporários, segredos ou evidências de sucesso no Git.

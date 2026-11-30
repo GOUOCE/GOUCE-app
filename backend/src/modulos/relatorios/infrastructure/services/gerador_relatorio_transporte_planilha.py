@@ -126,6 +126,9 @@ def _formatar_planilha(worksheet):
         cell.fill = PatternFill("solid", fgColor=MARINHO)
     for row in worksheet.iter_rows():
         for cell in row:
+            # Cadastros legados podem começar com '='; exportá-los como texto literal.
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
             cell.alignment = Alignment(vertical="top", wrap_text=True)
     for column in worksheet.columns:
         width = max(

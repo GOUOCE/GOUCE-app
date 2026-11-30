@@ -33,67 +33,38 @@ class CardsResumo(Flowable):
         super().__init__()
         self.itens = itens
         self.width = largura
-        self.height = 25 * mm
+        self.gap = 2.2 * mm
+        self.padding = 2.5 * mm
+        self.card_width = (largura - self.gap * (len(itens) - 1)) / max(len(itens), 1)
+        self.paragrafos = []
+        for titulo, valor, cor_valor in itens:
+            titulo_p = Paragraph(_escapar(titulo), ParagraphStyle(
+                "CardTitulo", fontName="Helvetica", fontSize=6.7,
+                leading=3 * mm, textColor=CINZA,
+            ))
+            valor_p = Paragraph(_escapar(valor), ParagraphStyle(
+                "CardValor", fontName="Helvetica-Bold", fontSize=8.4,
+                leading=3.8 * mm, textColor=colors.HexColor(cor_valor),
+            ))
+            for paragrafo in (titulo_p, valor_p):
+                paragrafo.wrap(self.card_width - 2 * self.padding, float("inf"))
+            self.paragrafos.append((titulo_p, valor_p))
+        self.altura_titulo = max((t.height for t, _ in self.paragrafos), default=0)
+        altura_valor = max((v.height for _, v in self.paragrafos), default=0)
+        self.height = max(25 * mm, 2 * self.padding + self.altura_titulo + 3 * mm + altura_valor)
 
     def draw(self):
         canvas = self.canv
-        gap = 2.2 * mm
-        card_width = (self.width - gap * (len(self.itens) - 1)) / len(self.itens)
-        for index, (titulo, valor, cor_valor) in enumerate(self.itens):
-            x = index * (card_width + gap)
+        for index, (titulo, valor) in enumerate(self.paragrafos):
+            x = index * (self.card_width + self.gap)
             canvas.setFillColor(colors.HexColor("#F5F8FE"))
             canvas.setStrokeColor(BORDA)
-            canvas.roundRect(x, 0, card_width, self.height, 7, fill=1, stroke=1)
-            canvas.setFillColor(CINZA)
-            self._desenhar_texto(
-                canvas,
-                titulo,
-                x + 2.5 * mm,
-                self.height - 4.5 * mm,
-                card_width - 5 * mm,
-                fonte="Helvetica",
-                tamanho=6.7,
-                entrelinha=3 * mm,
+            canvas.roundRect(x, 0, self.card_width, self.height, 7, fill=1, stroke=1)
+            titulo.drawOn(canvas, x + self.padding, self.height - self.padding - titulo.height)
+            valor.drawOn(
+                canvas, x + self.padding,
+                self.height - self.padding - self.altura_titulo - 3 * mm - valor.height,
             )
-            canvas.setFillColor(colors.HexColor(cor_valor))
-            self._desenhar_texto(
-                canvas,
-                valor,
-                x + 2.5 * mm,
-                self.height - 13 * mm,
-                card_width - 5 * mm,
-                fonte="Helvetica-Bold",
-                tamanho=8.4,
-                entrelinha=3.8 * mm,
-            )
-
-    @staticmethod
-    def _desenhar_texto(
-        canvas,
-        texto: str,
-        x: float,
-        y: float,
-        largura: float,
-        fonte: str,
-        tamanho: float,
-        entrelinha: float,
-    ):
-        partes = texto.split()
-        linhas: list[str] = []
-        linha = ""
-        for parte in partes:
-            candidata = f"{linha} {parte}".strip()
-            if stringWidth(candidata, fonte, tamanho) <= largura:
-                linha = candidata
-            else:
-                if linha:
-                    linhas.append(linha)
-                linha = parte
-        if linha:
-            linhas.append(linha)
-        canvas.setFont(fonte, tamanho)
-        for indice, conteudo in enumerate(linhas[:2]):
-            canvas.drawString(x, y - indice * entrelinha, conteudo)
 
 
 class IconeOnibus(Flowable):
@@ -222,6 +193,8 @@ def gerar_pdf(relatorio: RelatorioTransporteDTO) -> bytes:
         Spacer(1, 2 * mm),
         _chips(relatorio),
     ]
+    if relatorio.mensagem:
+        story.extend([Spacer(1, 2 * mm), Paragraph(_escapar(relatorio.mensagem), pequeno)])
     if relatorio.filtros.tipo != "motoristas":
         story.extend([
             Spacer(1, 3 * mm),
