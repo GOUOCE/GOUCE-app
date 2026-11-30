@@ -83,7 +83,8 @@ export interface LinhaDistribuicao {
   horarioSaida: string;
   horarioVolta: string;
   faculdades: string[];
-  status: 'pendente' | 'alocada' | 'superlotada';
+  // 'previa' = há alocações sugeridas, mas a distribuição do dia ainda não foi confirmada (issue #559).
+  status: 'pendente' | 'previa' | 'alocada' | 'superlotada';
   alunosAgendados: number;
   alunosSentados: number;
   alunosEmPe: number;
@@ -281,6 +282,7 @@ function montarLinha(
   alocacoes: AlocacaoDistribuicao[],
   excedentesGlobais: ExcedenteGlobal[],
   referencias: Awaited<ReturnType<typeof obterReferencias>>,
+  distribuicaoConfirmada = true,
 ): LinhaDistribuicao {
   const rotaId = Number(demanda.rota_id);
   const alocacoesRota = alocacoes.filter((item) => Number(item.rota_id) === rotaId);
@@ -307,7 +309,9 @@ function montarLinha(
         ? 'pendente'
         : excedentes > 0
           ? 'superlotada'
-          : 'alocada',
+          : distribuicaoConfirmada
+            ? 'alocada'
+            : 'previa',
     alunosAgendados: Number(demanda.total_alunos),
     alunosSentados: alocacoesRota.reduce((total, item) => total + Number(item.sentados ?? 0), 0),
     alunosEmPe: alocacoesRota.reduce((total, item) => total + Number(item.em_pe ?? 0), 0),
@@ -342,6 +346,7 @@ async function obterDadosDistribuicao(
       preview.alocacoes,
       preview.excedentes_globais,
       referencias,
+      Boolean(preview.distribuicao_persistida) || preview.status_logistico === 'DISTRIBUIDO',
     ),
   );
 
