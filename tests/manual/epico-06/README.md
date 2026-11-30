@@ -1,13 +1,13 @@
 # Testes manuais — Épico 06 — Frequência e Relatórios Gerenciais
 
-Suítes essenciais da **HU-021 — Registro de Embarque e Frequência** e da **HU-022 — Geração de Relatórios Quantitativos**: **42 casos, sendo 22 de API e 20 de UI**. **Nenhum caso foi executado**: todos estão pendentes.
+Suítes essenciais da **HU-021 — Registro de Embarque e Frequência** e da **HU-022 — Geração de Relatórios Quantitativos**: **42 casos, sendo 22 de API e 20 de UI**. A API da **HU-022** foi executada em 30/11/2026: **6 passaram, 1 falhou e 4 ficaram parciais**. Nesta base, **31 casos ainda não têm resultado incorporado** (21 da HU-021 e os 10 de UI da HU-022). A execução da HU-021 tem entrega própria no [PR #572](https://github.com/GOUOCE/GOUCE-app/pull/572), ainda não incorporada à develop usada nesta branch; seu histórico permanece separado.
 
 ## Índice das suítes
 
 | HU | Funcionalidade | API | UI |
 | --- | --- | --- | --- |
 | HU-021 | Registro de Embarque e Frequência | [11 casos pendentes](HU-021/api/API-HU-021.md) | [10 casos pendentes](HU-021/ui/UI-HU-021.md) |
-| HU-022 | Geração de Relatórios Quantitativos | [11 casos pendentes](HU-022/api/API-HU-022.md) | [10 casos pendentes](HU-022/ui/UI-HU-022.md) |
+| HU-022 | Geração de Relatórios Quantitativos | [11 casos: 6 passaram, 1 falhou, 4 parciais](HU-022/api/API-HU-022.md) | [10 casos pendentes](HU-022/ui/UI-HU-022.md) |
 | **Total** | **2 HUs** | **22** | **20** |
 
 Cada HU tem um [guia de execução da API](HU-021/api/README.md) (`api/README.md`) com a base analisada, a preparação da massa, as conferências e os **riscos mapeados no código**.
@@ -16,7 +16,7 @@ Cada HU tem um [guia de execução da API](HU-021/api/README.md) (`api/README.md
 
 - **API:** execução pela LLM, com revisão de Cauan Ricardo; chamadas HTTP contra API e banco reais em ambiente isolado.
 - **UI:** execução manual por Cauan Ricardo no celular ou na web; a LLM prepara a massa e confere API e banco depois de cada caso. A LLM não conduz a UI.
-- Estrutura: `epico-06/HU-021/` e `HU-022/`, cada uma com `api/` e `ui/`; defeitos reproduzidos serão registrados em `api/issues/` ou `ui/issues/` na execução.
+- Estrutura: `epico-06/HU-021/` e `HU-022/`, cada uma com `api/` e `ui/`; na execução de API HU-022, somente falhas confirmadas têm JSON diretamente nas issues do GitHub, sem pasta ou arquivo de evidência no repositório.
 - IDs: `CT-HU021-API-001` a `011`, `CT-HU021-UI-001` a `010`, `CT-HU022-API-001` a `011` e `CT-HU022-UI-001` a `010`. Cada caso contém dados, passos, esperado e espaço para o resultado obtido.
 - Cada HU tem a sua branch de planejamento (`test/planejamento-api-ui-hu-021` e `-022`), com entrega para `develop`. Depois da revisão e da integração, criar a branch própria de execução; não registrar aprovação de caso por leitura do código.
 
@@ -46,7 +46,7 @@ Leitura realizada em **30/11/2026**. O PR #554 está aberto e pode mudar: regist
 
 ## Riscos mapeados no código (resumo)
 
-Os riscos estão detalhados no guia `api/README.md` da HU. Nenhum foi reproduzido:
+Os riscos estão detalhados no guia `api/README.md` da HU. A execução HU-022 confirmou três falhas de exportação, vinculadas abaixo; os demais riscos dependem dos resultados por caso e não representam aprovação ou defeito por leitura:
 
 | Risco | HU | Casos |
 | --- | --- | --- |
@@ -66,3 +66,13 @@ Os riscos estão detalhados no guia `api/README.md` da HU. Nenhum foi reproduzid
 - **UI:** a HU-021 exige o build do PR #554 e a HU-022 o do PR #540; sem eles as telas de chamada e de relatórios não existem.
 - **Massa:** HU-013, HU-014, HU-016, HU-017, HU-030 e cadastros de frota, rotas e motoristas; a chamada exige dados para a data de hoje e o relatório um período fechado com presenças (fixtures documentadas). Executar a HU-021 antes da HU-022.
 - Registrar cada parte verificada, falha ou impedimento; não aprovar o caso inteiro quando houver impedimento.
+
+## Execução de API HU-022 — 30/11/2026
+
+Branch `test/execucao-api-hu-022`, criada da develop atualizada `5615e10deaf52cd3728f741c3215a7fb020b3dd4`; API real na porta 8122, PostgreSQL 15.17 isolado migrado até `88_create_avisos`, MinIO próprio, America/Fortaleza. **302 chamadas HTTP reais**, incluindo preparação, controles e exportações. **11 casos abordados: 6 passaram, 1 falhou e 4 ficaram parciais**. Os 10 casos de UI não foram executados. Resultados na [suíte](HU-022/api/API-HU-022.md) e métodos/limitações no [guia](HU-022/api/README.md).
+
+O caso 010 reúne três defeitos: [#573](https://github.com/GOUOCE/GOUCE-app/issues/573) (nome legado vira fórmula no XLSX), [#574](https://github.com/GOUOCE/GOUCE-app/issues/574) (PDF de motoristas sem operação omite a mensagem) e [#575](https://github.com/GOUOCE/GOUCE-app/issues/575) (card do PDF corta silenciosamente nome longo). Classificados como API/Back/HU-022 e atribuídos a `jovirds`, autor do backend no PR #560. Apenas os JSONs dessas falhas foram publicados nos corpos das issues; sem pasta/arquivo de evidência no Git.
+
+Período principal fechado de 23 a 27/11: 19 agendamentos, 6 embarques, 4 faltas e 9 pendentes, conferidos por SQL independente. Foram inspecionados 15 PDF e 15 XLSX; a massa adicional de 42 dias úteis em intervalo de 60 dias paginou em duas páginas sem perder linhas. Cadastros históricos e números foram preservados após inativação e restaurados ao fim.
+
+Parciais: atribuição da reserva mista nos agrupamentos por faculdade/bairro (003/006), escala futura como dia trabalhado (007) e lista de motoristas com zero dias em relatório sem dados (009, divergência entre esperados do roteiro). Essas regras não foram tratadas como aprovação integral ou defeito presumido. A HU-021 e sua entrega no PR #572 não foram reexecutadas nem reescritas nesta branch.
