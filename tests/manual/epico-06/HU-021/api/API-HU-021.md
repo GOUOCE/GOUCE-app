@@ -12,16 +12,16 @@
 | Base do planejamento | `develop` `ec494a6e` (back da presença do PR #553: `lista_embarque_service.py`, `alocacao_routes.py`, `alocacao_dto.py`, colunas `presenca_*` do agendamento e migration `86_registrar_presenca_hu021`); front do [PR #554](https://github.com/GOUOCE/GOUCE-app/pull/554), branch `feature/hu-021-registro-embarque-frequencia`, commit `4d764886`, ainda aberto |
 | Branch de planejamento | `test/planejamento-api-ui-hu-021`, com entrega para `develop` |
 | Revisão do planejamento | 30/11/2026 — requisitos 7.7.1 (HU-021), BDD `HU-021.feature` e leitura do código da `develop` |
-| Ambiente | A preencher — URL, SHA testado, banco e fuso; base analisada `develop` `ec494a6e`, PostgreSQL 15, Alembic `87_indice_relatorio_transporte`, `America/Fortaleza` |
+| Ambiente | HTTP real `http://127.0.0.1:8121`; develop `5615e10deaf52cd3728f741c3215a7fb020b3dd4`; stack `atu-qa-hu021`, PostgreSQL 15.17, banco `hu021_qa`, Alembic `88_create_avisos`; `America/Fortaleza` |
 | Total de casos | 11 |
-| Última execução | Não realizada |
+| Última execução | 30/11/2026 — `test/execucao-api-hu-021`, criada da develop atualizada |
 | Testador | LLM — execução de API; Cauan Ricardo — revisão |
 
 ## Resultado geral
 
 | Situação | Total | ✅ Passaram | ❌ Falharam | ⚠️ Parciais | 🚫 Bloqueados | ⏳ Pendentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ⏳ Não executada | 11 | 0 | 0 | 0 | 0 | 11 |
+| Execução parcial | 11 | 4 | 0 | 2 | 0 | 5 |
 
 ## Pré-condições
 
@@ -49,22 +49,22 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU021-API-001 | Lista do dia: status inicial neutro, totais e escopo por faculdade | Massa base em T; GET da lista da P1 com R1, com R2 e com o administrador; aluno G da IFCE alocado em P1 na volta. | R1 vê só os alunos da UFC, todos `PENDENTE`, com totais 0/0/N; R2 e o administrador veem o que lhes cabe. | ⏳ PENDENTE | BDD: opções, status inicial, escopo; risco: um status único por reserva. |
+| CT-HU021-API-001 | Lista do dia: status inicial neutro, totais e escopo por faculdade | Massa base em T; GET da lista da P1 com R1, com R2 e com o administrador; aluno G da IFCE alocado em P1 na volta. | R1 vê só os alunos da UFC, todos `PENDENTE`, com totais 0/0/N; R2 e o administrador veem o que lhes cabe. | ✅ PASSOU | BDD: opções, status inicial, escopo; risco: um status único por reserva. |
 
 ### Seção B — Registro da presença
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU021-API-002 | Registrar Presente e Falta, corrigir e persistir | R1 marca PRESENTE para A e FALTA para B e corrige B para PRESENTE; o administrador marca FALTA para C; repetir o mesmo status. | 200 com o status e a data/hora; banco com `presenca_status`, `presenca_registrada_em` e `presenca_registrada_por`; a lista reflete e os totais mudam. | ⏳ PENDENTE | BDD: presente, falta, correção, administrador altera; AC-02, AC-03 e AC-06. |
+| CT-HU021-API-002 | Registrar Presente e Falta, corrigir e persistir | R1 marca PRESENTE para A e FALTA para B e corrige B para PRESENTE; o administrador marca FALTA para C; repetir o mesmo status. | 200 com o status e a data/hora; banco com `presenca_status`, `presenca_registrada_em` e `presenca_registrada_por`; a lista reflete e os totais mudam. | ✅ PASSOU | BDD: presente, falta, correção, administrador altera; AC-02, AC-03 e AC-06. |
 
 ### Seção C — Regras de data, status e integridade
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU021-API-003 | Validação do status e do corpo da requisição | `PRESENTE`, `FALTA`, `ATRASADO`, `PENDENTE`, `presente` (minúsculas), vazio e ausente; `agendamento_id` e `rota_id` 0, `-1` e texto; `data` `2026-02-30`, `15-12-2026` e ausente; corpo vazio e JSON inválido. | Só PRESENTE e FALTA gravam; os demais respondem 422 sem erro 500 e sem alterar o banco. | ⏳ PENDENTE | BDD: API valida o status; risco: voltar a Pendente não é possível. |
-| CT-HU021-API-004 | Restrição de data: somente o dia exato da viagem (RN-014) | PATCH para T-1, T e T+1 com R1 e com o administrador; GET da lista de T-1 e T+1; registro perto da meia-noite local. | 422 para ontem e amanhã, inclusive para o administrador; hoje aceito; as listas de outras datas trazem `somente_leitura` verdadeiro. | ⏳ PENDENTE | Risco de leitura: a data de hoje é a do servidor (`date.today()`). |
-| CT-HU021-API-005 | Agendamentos que não podem ser marcados: fora da rota, de outra faculdade, cancelado, inexistente | PATCH com agendamento de P2 usando `rota_id` de P1; aluno da IFCE com R1; reserva cancelada; agendamento ATIVO sem alocação; id inexistente `999999`; trecho de volta com a rota da ida. | 422 e 403 com as mensagens do código; nada gravado. | ⏳ PENDENTE | BDD: não alocado na rota, de outra faculdade, cancelado. |
-| CT-HU021-API-006 | Presença é por reserva: aluno com ida e volta, faculdades distintas e rotas diferentes | B com ida e volta na UFC (P1); aluno H com ida na UFC (P1) e volta na IFCE (P2); R1 e R2 marcam o mesmo aluno; marcar na lista da ida e consultar a lista da volta. | O status deve valer para o trecho/rota marcado; o aluno com dois trechos não pode ter a marcação de um sobrescrita pelo outro. | ⏳ PENDENTE | Risco de leitura: `presenca_status` é uma coluna do agendamento, compartilhada entre ida, volta e faculdades. |
+| CT-HU021-API-003 | Validação do status e do corpo da requisição | `PRESENTE`, `FALTA`, `ATRASADO`, `PENDENTE`, `presente` (minúsculas), vazio e ausente; `agendamento_id` e `rota_id` 0, `-1` e texto; `data` `2026-02-30`, `15-12-2026` e ausente; corpo vazio e JSON inválido. | Só PRESENTE e FALTA gravam; os demais respondem 422 sem erro 500 e sem alterar o banco. | ✅ PASSOU | BDD: API valida o status; risco: voltar a Pendente não é possível. |
+| CT-HU021-API-004 | Restrição de data: somente o dia exato da viagem (RN-014) | PATCH para T-1, T e T+1 com R1 e com o administrador; GET da lista de T-1 e T+1; registro perto da meia-noite local. | 422 para ontem e amanhã, inclusive para o administrador; hoje aceito; as listas de outras datas trazem `somente_leitura` verdadeiro. | ⚠️ PARCIAL | Risco de leitura: a data de hoje é a do servidor (`date.today()`). |
+| CT-HU021-API-005 | Agendamentos que não podem ser marcados: fora da rota, de outra faculdade, cancelado, inexistente | PATCH com agendamento de P2 usando `rota_id` de P1; aluno da IFCE com R1; reserva cancelada; agendamento ATIVO sem alocação; id inexistente `999999`; trecho de volta com a rota da ida. | 422 e 403 com as mensagens do código; nada gravado. | ✅ PASSOU | BDD: não alocado na rota, de outra faculdade, cancelado. |
+| CT-HU021-API-006 | Presença é por reserva: aluno com ida e volta, faculdades distintas e rotas diferentes | B com ida e volta na UFC (P1); aluno H com ida na UFC (P1) e volta na IFCE (P2); R1 e R2 marcam o mesmo aluno; marcar na lista da ida e consultar a lista da volta. | O status deve valer para o trecho/rota marcado; o aluno com dois trechos não pode ter a marcação de um sobrescrita pelo outro. | ⚠️ PARCIAL | Risco de leitura: `presenca_status` é uma coluna do agendamento, compartilhada entre ida, volta e faculdades. |
 | CT-HU021-API-007 | Aluno sem check-in continua Pendente e cancelamento depois do check-in (RN-005) | Pendente: reservas de ontem (T-1) sem marcação, consultadas hoje; cancelamento: A marcado PRESENTE e depois cancelado pela HU-014; C cancelado antes de qualquer marcação. | Pendente não vira Falta sozinho e não conta como presença; o cancelado sai da lista e dos totais e não pode mais ser marcado. | ⏳ PENDENTE | Decisão do PO (#537, item 1); BDD: aluno que cancelou deixa de aparecer; RN-005. |
 | CT-HU021-API-008 | Marcações simultâneas e histórico da correção | A marcado PRESENTE pelo representante e FALTA pelo administrador ao mesmo tempo; duas marcações iguais enviadas juntas; corrigir o status cinco vezes seguidas; conferir `log_auditoria`. | Sem erro 500, status final válido e consistente com a última gravação; todas as marcações deixam rastro. | ⏳ PENDENTE | Risco de leitura: o último registro sobrescreve autor e instante e não há histórico nem auditoria da correção. |
 
@@ -102,8 +102,8 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Nove consultas reais (administrador, R1/UFC e R2/IFCE; sem turno, ida e volta) retornaram 200. Todos os alunos iniciaram PENDENTE, totais 0/0/N e somente_leitura:false. R1 viu somente A/B/C/E da UFC; R2 viu G/IFCE na volta da P1; administrador viu os cinco. F cancelado não apareceu. Os filtros de turno ocultaram os campos do outro trecho, e os GETs não alteraram as seis tabelas conferidas. A fixture de G alocado em P1 foi aplicada conforme PC-05.
+- Status: ✅ Passou.
 
 ---
 
@@ -131,8 +131,8 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Cinco PATCH 200: R1 marcou A PRESENTE, B FALTA, corrigiu B para PRESENTE; administrador marcou C FALTA; R1 repetiu PRESENTE para A. Após cada gravação, nova conexão confirmou status, timestamp e autor iguais à resposta, e uma nova lista refletiu a mudança. Timestamp mudou também ao repetir o mesmo status. Totais finais de R1: 2 presentes, 1 falta e 1 pendente.
+- Status: ✅ Passou.
 
 ---
 
@@ -158,8 +158,8 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- PRESENTE e FALTA aceitos com 200. ATRASADO, PENDENTE, presente, vazio e status ausente recusados com 422; ids 0/-1/abc nos dois campos, data inexistente/mal formatada/ausente, corpo vazio e JSON malformado também retornaram 422. Nenhuma recusa alterou reservas, alocações, auditoria ou rodízio; nenhum 500. PENDENTE não é uma ação suportada pelo contrato; necessidade de desfazer não foi presumida.
+- Status: ✅ Passou.
 
 ---
 
@@ -185,8 +185,8 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- R1 e administrador receberam 422/LISTA_EMBARQUE_ERRO com a mensagem exata de RN-014 para reservas efetivamente alocadas em T-1 (29/11/2026) e T+1 (01/12/2026), sem qualquer gravação. Hoje (30/11/2026) os PATCH retornaram 200. As consultas de ontem/amanhã foram somente leitura e hoje editável. Fuso real America/Fortaleza conferido. A rodada perto/depois da meia-noite não foi observada nesta sessão: permanece pendente, sem alterar relógio ou usar mocks.
+- Status: ⚠️ Parcial.
 
 ---
 
@@ -211,8 +211,8 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Nove recusas verificadas: reserva fora da rota, cancelada, ativa sem alocação e inexistente retornaram 422; outra faculdade retornou 403. Mensagens exatas do contrato e snapshots integrais sem alteração. Administrador marcou D/IFCE em P2 com 200, mas também foi recusado fora da rota e sem alocação. H foi testado sem alocação antes de preparar os dois trechos no CT-006; PATCH não recebe turno.
+- Status: ✅ Passou.
 
 ---
 
@@ -236,8 +236,8 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- B marcado PRESENTE na lista da ida apareceu PRESENTE na volta. H tem uma reserva com ida UFC/P1 e volta IFCE/P2: R1 marcou PRESENTE e R2 marcou FALTA, ambos 200. A segunda marcação sobrescreveu status, autor e instante da primeira; as duas listas passaram a mostrar FALTA e o autor final foi R2. Os campos das IES permaneceram restritos ao trecho visível, sem 500. A presença é única por reserva no contrato atual; o esperado independente por trecho é inferido e aguarda definição do PO antes de classificar como defeito.
+- Status: ⚠️ Parcial.
 
 ---
 
@@ -394,11 +394,21 @@ Todas as chamadas usam o token indicado em cada caso. Os códigos HTTP refletem 
 
 | Caso | Defeito | Issue |
 | --- | --- | --- |
-| — | Nenhuma execução realizada. Os riscos de leitura estão no [guia de execução da API](README.md). | — |
+| 001–006 | Sem defeito de backend confirmado nesta etapa; partes não concluídas identificadas nos casos e no [guia](README.md). | Nenhuma issue aberta nesta etapa |
 
 ## Observações gerais
 
 - Referências: [requisitos, seção 7.7.1](../../../../../docs/requisitos.md), [BDD HU-021](../../../../../bdd/features/epico-06/HU-021.feature) e [README do BDD do épico 06](../../../../../bdd/features/epico-06/README.md). Mensagens de API vêm do código; as de interface vêm dos requisitos ou das telas.
 - O README do BDD do épico 06 ainda diz que o back da presença não existe; o back está na `develop` (PR #553) e o front no PR #554. Quando houver divergência, o requisito prevalece e a divergência é registrada.
 - A chamada só vale em T (hoje): a LLM prepara a massa para T com a fixture documentada em PC-04 e registra cada ajuste direto no banco isolado.
-- Nenhum caso foi executado nesta entrega. Preencher os resultados por variação, sem confundir defeito reproduzido, risco de leitura e dependência ausente.
+- Execução real em 30/11/2026. Resultados por variação acima; pendências de regra e de observação temporal não foram convertidas em aprovação nem defeito presumido.
+
+## Registro desta execução
+
+Base executada: develop `5615e10deaf52cd3728f741c3215a7fb020b3dd4`, na branch própria `test/execucao-api-hu-021`. Imagem da mesma revisão, com dependências declaradas; API e PostgreSQL reais em stack própria na porta 8121, migrada pelo Alembic até `88_create_avisos`. O head 87 do planejamento foi superado pela develop. Sem `create_all`, mock, alteração do backend ou relógio do host. O checkout principal e outras stacks foram preservados.
+
+Cadastros, promoção/revogação dos representantes, reservas, distribuição e cancelamentos foram exercitados pelos endpoints. Somente usuários aprovados/documentos sintéticos e o vínculo legado sem faculdade foram semeados no banco. T = 30/11/2026: as reservas de 01/12 e suas alocações foram movidas para T por fixture PC-04; uma reserva e sua alocação de 02/12 foram movidas para 29/11 para o controle histórico. G/IFCE foi alocado na volta de P1 por fixture PC-05 para validar o escopo. H teve ida UFC/P1 e volta IFCE/P2 confirmadas pela API no CT-006.
+
+Antes dos casos, presença de T foi restabelecida em PENDENTE/sem autor/sem instante no banco isolado, conforme PC-06. Leituras e recusas compararam snapshots em novas conexões de `agendamento`, `alocacao_diaria`, `alocacao_aluno`, `log_auditoria`, `rodizio_frota` e `rodizio_frota_item`. Após o cancelamento do CT-007, a preparação independente recompôs a distribuição pela API; os 422 da primeira tentativa com reserva sem alocação eram corretos, foram excluídos da classificação de falhas e não geraram issue. O CT-008 foi reiniciado com as pré-condições completas.
+
+Somente falhas confirmadas devem ter JSON diretamente no corpo de issues do GitHub. Não há pasta de execução/evidência, arquivo JSON de evidência ou relato de defeito no repositório. Scripts/credenciais temporários ficaram fora do Git. Os 10 casos de UI não foram executados; o relatório HU-022 também não foi executado.
