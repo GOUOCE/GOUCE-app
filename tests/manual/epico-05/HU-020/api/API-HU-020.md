@@ -134,6 +134,7 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 - A semana 1 mostra exatamente o que o administrador configurou: P1 em V2 e P2 em V1, na ida e na volta (BDD: o ônibus “assume a rota na próxima semana”). Esperado inferido do BDD; confirmar com o PO se a semana 1 deve ser a configuração ou o primeiro passo do rodízio.
 - A cada semana seguinte cada rota passa para o próximo ônibus do conjunto, em ciclo, e nenhum ônibus aparece em duas rotas no mesmo turno e semana (RN-003).
 - Cada item traz `rota_nome`, `demanda_prevista`, `capacidade_assentos` e `capacidade_em_pe` do ônibus mostrado.
+- O rodízio deve equilibrar a quilometragem percorrida pelos ônibus (decisão do PO, RF-023). A prévia não traz quilometragem nem usa esse dado: registrar como divergência (a forma de medir a quilometragem ainda precisa ser definida).
 - Nenhuma linha é gravada em `rodizio_frota` nem em `rodizio_frota_item`.
 
 **Resultado obtido**
@@ -358,7 +359,7 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 - Na quarta de S1 com o ônibus da configuração: 201.
 - Na quarta de S2 com o ônibus que o rodízio e a prévia indicam: 201 (o sistema aceita o que ele mesmo sugeriu).
-- Com um ônibus fora do rodízio (V3): 201 e o `GET` da data traz o alerta `ONIBUS_DIFERENTE_DO_RODIZIO`; o dia seguinte volta a sugerir o ônibus do rodízio (AC-15: a mudança vale só para o dia). Esperado inferido do AC-15, adiado junto com a HU-020, e do BDD da HU-016; confirmar com o PO se o certo é alertar ou bloquear.
+- Com um ônibus fora do rodízio (V3): 201 e o `GET` da data traz o alerta `ONIBUS_DIFERENTE_DO_RODIZIO`; o dia seguinte volta a sugerir o ônibus do rodízio (AC-15: a mudança vale só para o dia). Esperado do AC-15 (HU-016, que volta a valer com a HU-020) e do BDD da HU-016; confirmar com o PO se o certo é alertar ou bloquear.
 - Se a API recusar com 409 “… o ônibus X não está cadastrado no rodízio desta semana para o turno T.”, registrar a mensagem, a semana e o ônibus de cada tentativa antes de abrir defeito.
 
 **Resultado obtido**
@@ -406,7 +407,7 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 | AC-06 — confirmação, mensagem e persistência | 007, 008 | UI-007 |
 | AC-07 — o rodízio orienta a alocação diária (HU-016) | 009, 010 | UI-009 |
 | AC-08 / RN-003 — mesmo ônibus em duas rotas | 006 | UI-008 |
-| AC-15 da HU-016 — ônibus diferente do rodízio (adiado com a HU-020) | 009, 010 | UI-009 |
+| AC-15 da HU-016 — ônibus diferente do rodízio (volta a valer com a HU-020) | 009, 010 | UI-009 |
 | RN-006 / RF-023 — somente administrador | 011 | UI-010 |
 | RNF-012 — consistência e atomicidade | 005, 006, 008 | UI-007, UI-010 |
 | RNF-001 — resposta em até 3 s | 003 | — |
@@ -420,6 +421,7 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 ## Observações gerais
 
 - Referências: [requisitos, seção 7.6.5](../../../../../docs/requisitos.md), [BDD HU-020](../../../../../bdd/features/epico-05/HU-020.feature) e [README do BDD do épico 05](../../../../../bdd/features/epico-05/README.md). Mensagens de API vêm do código; as de interface vêm dos requisitos ou das telas.
-- Os requisitos e o BDD ainda tratam a HU-020 como adiada; o back já está na `develop` e o front só existe em `feature/front-hu020`. Quando houver divergência, o requisito prevalece e a divergência é registrada.
+- Requisitos e BDD já foram atualizados nesta entrega: a HU-020 não está mais adiada. O back está na `develop` (PR #541) e o front só existe em `feature/front-hu020` (PR #535). Quando houver divergência, o requisito prevalece e a divergência é registrada.
+- Decisão do PO: o rodízio **deve considerar a quilometragem percorrida** (RF-023 e história de usuário). O código atual não usa quilometragem; o CT-HU020-API-002 registra a divergência.
 - A prévia nunca grava; a confirmação desativa a configuração anterior. Cada caso deve conferir `rodizio_frota` e `rodizio_frota_item` em nova conexão.
 - Nenhum caso foi executado nesta entrega. Preencher os resultados por variação, sem confundir defeito reproduzido, risco de leitura e dependência ausente.

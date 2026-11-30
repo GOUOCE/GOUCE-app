@@ -42,7 +42,7 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU020-UI-001 | Acesso ao Rodízio de Frota pelo painel logístico | Administrador autenticado; aba Logística; sem rodízio ativo. | Painel com o cartão Rodízio de Frota; toque abre a tela; voltar retorna ao painel. | ⏳ PENDENTE | Divergência: o BDD e os requisitos ainda mandam ocultar o cartão (HU adiada). |
+| CT-HU020-UI-001 | Acesso ao Rodízio de Frota pelo painel logístico | Administrador autenticado; aba Logística; sem rodízio ativo. | Painel com o cartão Rodízio de Frota; toque abre a tela; voltar retorna ao painel. | ⏳ PENDENTE | BDD: cartão visível (HU-020 implementada). |
 | CT-HU020-UI-002 | Tela Rodízio de Frota: padrão vigente e rotas ativas | Sem rodízio; com rodízio vigente de 4 semanas (CT-HU020-API-007); rota P3 inativada; ônibus V3 inativado depois de confirmado. | Mostra “Nenhum rodízio configurado” ou o padrão vigente por rota e turno e só as rotas ativas. | ⏳ PENDENTE | BDD: rotas ativas com o ônibus vinculado (AC-01); a tela lista só o padrão e as rotas. |
 
 ### Seção B — Configuração e prévia
@@ -87,7 +87,7 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 **Resultado esperado**
 
 - O painel mostra o cartão **Rodízio de Frota** (“Rodízio semanal dos ônibus entre as rotas ativas”) ao lado dos outros e ele abre a tela **Rodízio de Frota**; a seta de voltar retorna ao painel.
-- O BDD (`@adiada`) ainda descreve o cartão oculto; com a HU implementada, o cartão visível é o esperado e o BDD precisa ser atualizado. Registrar como divergência de documentação, não como defeito da tela.
+- O cartão visível é o esperado: a HU-020 não está mais adiada e o BDD e os requisitos foram atualizados.
 - Nenhum outro cartão abre tela inexistente.
 
 **Resultado obtido**
@@ -173,6 +173,7 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 - A semana 1 mostra o que o administrador escolheu (P1 em V2 e P2 em V1); nas semanas seguintes os ônibus alternam, sem repetir o ônibus no mesmo turno.
 - Sair sem confirmar não grava nada: a configuração anterior e as tabelas do rodízio continuam iguais (BDD: prévia não persiste).
 - O resumo informa o total de alocações e de alertas conforme a prévia.
+- A prévia deveria mostrar o efeito do rodízio na quilometragem dos ônibus (decisão do PO); se a tela não mostra esse dado, registrar a divergência.
 
 **Resultado obtido**
 

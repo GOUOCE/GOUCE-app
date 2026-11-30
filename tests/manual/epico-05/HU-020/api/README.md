@@ -41,7 +41,7 @@ Os riscos abaixo vêm da leitura do código e orientam a execução. **Não são
 | --- | --- | --- |
 | A prévia ignora o ônibus escolhido e a semana 1 sai trocada | `RodizioService.preview` calcula o ônibus como `pool[(índice da rota + semana) % len(pool)]` e não usa o índice do ônibus configurado (`base_bus_index`); com a troca do BDD (P1→V2 e P2→V1) a semana 1 mostra P1→V1 e P2→V2. A distribuição diária (`_rodizio_para`) usa a mesma fórmula | API-002, API-009; UI-004, UI-009 |
 | Alerta e validação manual comparam com o ônibus configurado, sem a rotação das semanas | `_onibus_do_rodizio_na_semana` devolve os ônibus dos itens gravados, iguais em todas as semanas; a prévia diária sugere o ônibus rotacionado e depois o alerta diz que ele “não está cadastrado no rodízio desta semana” | API-009, API-010; UI-009 |
-| A confirmação manual **bloqueia** com 409 o ônibus fora do rodízio, em vez de alertar | `_validar_payload(permitir_realocacao=True)` lança `DistribuicaoError` 409; o AC-15 (adiado com a HU-020) pede alerta visual e que a troca valha só naquele dia | API-010; UI-009 |
+| A confirmação manual **bloqueia** com 409 o ônibus fora do rodízio, em vez de alertar | `_validar_payload(permitir_realocacao=True)` lança `DistribuicaoError` 409; o AC-15 pede alerta visual e que a troca valha só naquele dia | API-010; UI-009 |
 | A demanda da prévia usa só a segunda-feira de cada semana | `RodizioService.preview` chama `_demanda(inicio_semana)` uma vez por semana; reservas dos outros dias e semanas futuras sem reserva geram demanda 0 e nunca alertam | API-004; UI-006 |
 | Reserva sem rota ativa derruba a prévia com erro 500 | `_demanda` lança `DistribuicaoError`, que `rodizio_routes.py` não trata (só `RodizioError`) | API-004 |
 | Data de início no passado é aceita sem aviso | `preview` e `confirmar` normalizam para a segunda-feira e não comparam com a data atual | API-003 |
@@ -53,7 +53,7 @@ Os riscos abaixo vêm da leitura do código e orientam a execução. **Não são
 | A prévia é chamada a cada tecla da data e das semanas, sem cancelar a anterior | `handleAlterarDataInicio` e `handleAlterarSemanas` chamam `gerarPrevia` a cada alteração; a resposta antiga pode sobrescrever a nova | UI-005 |
 | Datas inválidas na API voltam como texto do servidor | `getErrorMessage` junta `campo: mensagem` do 422 do FastAPI | UI-005 |
 | A branch do front está atrasada em relação à `develop` | `feature/front-hu020` altera `mais.tsx`, `excedentes.tsx` e `logisticaService.ts` sobre uma base antiga | UI-001 |
-| Requisitos e BDD ainda tratam a HU-020 como adiada | `requisitos.md` 7.6.5 “Adiada” e `HU-020.feature` `@adiada` com o cartão oculto | UI-001 |
+| O rodízio não usa quilometragem, embora a decisão do PO e o RF-023 peçam equilibrá-la | `RodizioService.preview` só faz rotação circular entre os ônibus escolhidos; não há dado de quilometragem no cadastro do ônibus | API-002; UI-004 |
 
 ## Dependências e critérios de bloqueio
 
