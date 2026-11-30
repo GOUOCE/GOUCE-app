@@ -21,7 +21,7 @@
 
 | Situação | Total | ✅ Passaram | ❌ Falharam | ⚠️ Parciais | 🚫 Bloqueados | ⏳ Pendentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Execução parcial | 11 | 3 | 2 | 1 | 0 | 5 |
+| Executada com falhas e uma pendência de regra | 11 | 5 | 5 | 1 | 0 | 0 |
 
 ## Pré-condições
 
@@ -67,21 +67,21 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU020-API-007 | Confirmar o rodízio, persistir e substituir o anterior | Confirmar a troca do CT-002 em S1 com 4 semanas; depois confirmar outro rodízio (S2, 2 semanas) e consultar o contexto; `data_inicio` numa quarta. | 200 com a mensagem do requisito; uma só configuração ativa; a anterior fica inativa; `data_inicio` gravado na segunda-feira. | ⏳ PENDENTE | BDD: confirmar; AC-06; `usuario_id` do administrador. |
-| CT-HU020-API-008 | Atomicidade e confirmações simultâneas | Com um rodízio vigente (CT-007), enviar na confirmação os payloads recusados do CT-005 e do CT-006; duas confirmações simultâneas com configurações diferentes; a mesma confirmação enviada duas vezes seguidas. | Recusas deixam a configuração vigente idêntica; no máximo uma configuração fica ativa depois das simultâneas. | ⏳ PENDENTE | Risco de leitura: a unicidade do rodízio ativo é feita em código, sem restrição no banco. |
+| CT-HU020-API-007 | Confirmar o rodízio, persistir e substituir o anterior | Confirmar a troca do CT-002 em S1 com 4 semanas; depois confirmar outro rodízio (S2, 2 semanas) e consultar o contexto; `data_inicio` numa quarta. | 200 com a mensagem do requisito; uma só configuração ativa; a anterior fica inativa; `data_inicio` gravado na segunda-feira. | ✅ PASSOU | BDD: confirmar; AC-06; `usuario_id` do administrador. |
+| CT-HU020-API-008 | Atomicidade e confirmações simultâneas | Com um rodízio vigente (CT-007), enviar na confirmação os payloads recusados do CT-005 e do CT-006; duas confirmações simultâneas com configurações diferentes; a mesma confirmação enviada duas vezes seguidas. | Recusas deixam a configuração vigente idêntica; no máximo uma configuração fica ativa depois das simultâneas. | ❌ FALHOU | Risco de leitura: a unicidade do rodízio ativo é feita em código, sem restrição no banco. |
 
 ### Seção D — Efeito na distribuição diária
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU020-API-009 | O rodízio orienta a distribuição automática dentro e fora da vigência | Rodízio de 2 semanas confirmado em S1 (P1→V2 e P2→V1, ida); reservas em P1 e P2 na quarta de S1, na quarta de S2 e na quarta de S3; semana anterior a S1; V2 inativado depois de confirmado; reservas que exigem outro ônibus. | Semana 1 sugere os ônibus da configuração e a semana 2 os rotacionados, sem alerta; antes e depois da vigência não há influência nem alerta. | ⏳ PENDENTE | Risco de leitura: alerta e validação comparam com o ônibus configurado, sem a rotação das semanas. |
-| CT-HU020-API-010 | Rodízio e confirmação manual da distribuição (alerta ou bloqueio) | Rodízio de 2 semanas confirmado (CT-009); na quarta de S2, confirmar `modo: manual` com o ônibus que a prévia sugeriu, com o ônibus base da configuração e com um ônibus fora do rodízio (V3); na quarta de S1 com o ônibus configurado. | Aceitar o ônibus sugerido pelo próprio sistema e, para o ônibus fora do rodízio, aceitar com o alerta visual do AC-15; a troca vale só naquele dia. | ⏳ PENDENTE | Risco de leitura: a confirmação manual recusa com 409 o ônibus fora do conjunto configurado, mesmo o rotacionado. |
+| CT-HU020-API-009 | O rodízio orienta a distribuição automática dentro e fora da vigência | Rodízio de 2 semanas confirmado em S1 (P1→V2 e P2→V1, ida); reservas em P1 e P2 na quarta de S1, na quarta de S2 e na quarta de S3; semana anterior a S1; V2 inativado depois de confirmado; reservas que exigem outro ônibus. | Semana 1 sugere os ônibus da configuração e a semana 2 os rotacionados, sem alerta; antes e depois da vigência não há influência nem alerta. | ❌ FALHOU | Risco de leitura: alerta e validação comparam com o ônibus configurado, sem a rotação das semanas. |
+| CT-HU020-API-010 | Rodízio e confirmação manual da distribuição (alerta ou bloqueio) | Rodízio de 2 semanas confirmado (CT-009); na quarta de S2, confirmar `modo: manual` com o ônibus que a prévia sugeriu, com o ônibus base da configuração e com um ônibus fora do rodízio (V3); na quarta de S1 com o ônibus configurado. | Aceitar o ônibus sugerido pelo próprio sistema e, para o ônibus fora do rodízio, aceitar com o alerta visual do AC-15; a troca vale só naquele dia. | ❌ FALHOU | Risco de leitura: a confirmação manual recusa com 409 o ônibus fora do conjunto configurado, mesmo o rotacionado. |
 
 ### Seção E — Acesso
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU020-API-011 | Autenticação e perfis sem acesso ao rodízio | GET contexto, POST prévia e POST confirmação sem token, com token inválido, aluno, representante e administrador (controle). | 401 sem credencial válida; 403 para aluno e representante; administrador com acesso; nada gravado. | ⏳ PENDENTE | BDD: API nega a configuração do rodízio; RN-006. |
+| CT-HU020-API-011 | Autenticação e perfis sem acesso ao rodízio | GET contexto, POST prévia e POST confirmação sem token, com token inválido, aluno, representante e administrador (controle). | 401 sem credencial válida; 403 para aluno e representante; administrador com acesso; nada gravado. | ✅ PASSOU | BDD: API nega a configuração do rodízio; RN-006. |
 
 ## Detalhamento dos casos
 
@@ -140,6 +140,7 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 **Resultado obtido**
 
 - HTTP 200 sem gravação. A seleção P1→V2/P2→V1 foi substituída por P1→V1/P2→V2 na semana inicial, nos dois turnos; a rotação posterior seguiu essa ordenação. No controle com três ônibus o ciclo foi válido, mas a permutação P1→V2/P2→V1/P3→V3 não apareceu em nenhuma das três semanas: a seleção é ignorada independentemente da definição de qual semana inicia a troca. Intervalos de segunda a domingo e unicidade por turno corretos. Balanceamento de quilometragem não verificável: faltam dados/contrato e definição da medição; não foi aprovado por leitura do código.
+- Defeitos: [#566](https://github.com/GOUOCE/GOUCE-app/issues/566).
 - Status: ❌ Falhou.
 
 ---
@@ -196,6 +197,7 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 **Resultado obtido**
 
 - Limites 3/4 em V2 e 5/6 em V1 corretos; ida e volta contadas separadamente (6 ida/3 volta), mensagem de alerta exata e confirmação acima da capacidade aceita com 200. Reservas transferidas pela API para terça 08/12 sumiram da previsão semanal (demanda 0, sem alerta); ao transferir para segunda S2, a segunda semana mostrou 6. Com P1 inativada e reservas ativas em 07/12, a prévia para P2 retornou 500 {"detail":"Erro interno do servidor"}, em vez de recusa de domínio 422. Leituras/recusas não alteraram tabelas; P1 restaurada e reservas de capacidade canceladas pela API.
+- Defeitos: [#567](https://github.com/GOUOCE/GOUCE-app/issues/567), [#568](https://github.com/GOUOCE/GOUCE-app/issues/568).
 - Status: ❌ Falhou.
 
 ---
@@ -280,8 +282,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Duas confirmações 200 com “Rodízio configurado e aplicado com sucesso”. Cabeçalho, usuário administrador, itens e segunda-feira normalizada conferidos por SQL em nova conexão; contexto retornou os mesmos dados. Na substituição, o histórico anterior ficou inativo e exatamente uma configuração permaneceu ativa. Conferência complementar do CT-001 concluída.
+- Status: ✅ Passou.
 
 ---
 
@@ -307,8 +309,9 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- As nove variações inválidas foram reaplicadas à confirmação com rodízio vigente: 409/422 sem alterar nenhuma das seis tabelas, incluindo itens e timestamps. Três rodadas de duas confirmações distintas tiveram sobreposição real e seis respostas 200. Na rodada 2, as configurações 9 e 10 ficaram simultaneamente ativas; ambas tinham dois itens completos. O GET exibiu apenas a mais recente. Rodadas 1/3 terminaram com um ativo; reenvio sequencial manteve um ativo e preservou histórico. Concorrência reprovada por estado inconsistente, sem mock, bloqueio artificial ou alteração de fonte.
+- Defeitos: [#569](https://github.com/GOUOCE/GOUCE-app/issues/569).
+- Status: ❌ Falhou.
 
 ---
 
@@ -337,8 +340,9 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Reservas reais de A/B em P1 e H em P2 em 02/12, 09/12, 16/12 e 23/12. Antes/depois da vigência, prévia idêntica ao baseline sem rodízio. Dentro: seleção configurada ignorada (mesma causa CT-002) e falso alerta ONIBUS_DIFERENTE_DO_RODIZIO para ônibus que a própria prévia sugeriu. V2 inativo não foi sugerido e houve aviso; com seis alunos em P1, outro ônibus foi usado com aviso. GETs não persistiram distribuição; V2 reativado e reservas adicionais canceladas.
+- Defeitos: [#566](https://github.com/GOUOCE/GOUCE-app/issues/566), [#570](https://github.com/GOUOCE/GOUCE-app/issues/570).
+- Status: ❌ Falhou.
 
 ---
 
@@ -364,8 +368,9 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Controle com configuração natural P1→V1/P2→V2 por duas semanas: em 16/12 a própria prévia sugeriu P1→V2/P2→V1, mas a confirmação manual desses itens retornou 409 alegando ônibus fora do rodízio. Recusa preservou o banco. A configuração base foi aceita com 201 e refletida na consulta persistida. Troca para V3 também retornou 409 sem alteração; política AC-15 versus bloqueio aguarda PO, sem issue separada. Confirmação na semana 1 aceita; em 17/12 a sugestão continuou rotacionada e sem persistência, provando efeito limitado ao dia.
+- Defeitos: [#570](https://github.com/GOUOCE/GOUCE-app/issues/570).
+- Status: ❌ Falhou.
 
 ---
 
@@ -391,8 +396,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Nos três endpoints, sem token e token inválido retornaram 401; aluno regular e representante exclusivo (sem perfil de aluno) receberam 403, sem rotas/configuração no corpo e sem alteração nas seis tabelas. Administrador teve controles 200 em contexto, prévia e confirmação. Tokens reais obtidos no login, fora do Git e das evidências.
+- Status: ✅ Passou.
 
 ---
 
@@ -433,3 +438,5 @@ Base executada: `5615e10deaf52cd3728f741c3215a7fb020b3dd4`, obtida da develop em
 S1 = 07/12/2026, S2 = 14/12/2026, S3 = 21/12/2026. Leituras e recusas compararam snapshots em novas conexões das tabelas `rodizio_frota`, `rodizio_frota_item`, `agendamento`, `alocacao_diaria`, `alocacao_aluno` e `log_auditoria`. Desativação SQL do rodízio foi usada apenas na preparação/limpeza PC-05 do banco isolado, sem excluir histórico. Scripts e estado temporários ficaram fora do Git.
 
 Somente falhas possuem JSON de evidência, diretamente no corpo das issues do GitHub. Não há pasta de execução/evidência nem arquivo JSON de evidência no repositório. Os 10 casos de UI permanecem pendentes.
+
+Foram realizadas **204 chamadas HTTP reais**, incluindo preparação da massa, autenticação, controles, conferência do OpenAPI e limpeza. Desempenho local da prévia: 17,05 ms para 1 semana e 86,33 ms para 52 semanas. Três rodadas concorrentes tiveram sobreposição real; na segunda, ids 9 e 10 ficaram ativos simultaneamente. As cinco issues agrupam as causas dos cinco casos reprovados.

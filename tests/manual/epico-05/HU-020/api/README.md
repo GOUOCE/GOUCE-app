@@ -1,6 +1,6 @@
 # Como executar os testes manuais de API — HU-020
 
-Execução pela **LLM**, com revisão de **Cauan Ricardo**. [Suíte de API: 11 casos](API-HU-020.md). A [UI tem 10 casos](../ui/UI-HU-020.md) para execução manual por Cauan. Nenhum caso foi executado nesta entrega.
+Execução pela **LLM**, com revisão de **Cauan Ricardo**. [Suíte de API: 11 casos](API-HU-020.md). Em **30/11/2026**, foram abordados os 11 casos: **5 passaram, 5 falharam e 1 ficou parcial**. A [UI tem 10 casos](../ui/UI-HU-020.md), ainda pendentes de execução manual por Cauan.
 
 ## Base e fontes
 
@@ -9,7 +9,7 @@ Planejamento na branch `test/planejamento-api-ui-hu-020`, com entrega para `deve
 ## 1. Preparar a execução
 
 1. Quando a execução for solicitada, criar a branch própria de testes e registrar o commit exato do build.
-2. Usar API e PostgreSQL reais em stack isolada com as migrations da `develop` (head `87_indice_relatorio_transporte`). Anotar URL, SHA, data/fuso e revisão aplicada.
+2. Usar API e PostgreSQL reais em stack isolada com as migrations da `develop`. O planejamento usou head `87_indice_relatorio_transporte`; a execução em `5615e10d` aplicou `88_create_avisos`. Anotar URL, SHA, data/fuso e revisão aplicada.
 3. Confirmar no OpenAPI as rotas `/rodizio-frota`, `/rodizio-frota/preview` e `/rodizio-frota/confirmar`, por HTTP.
 4. Obter os tokens em `POST /auth/login` e manter fora do Git.
 
@@ -29,13 +29,13 @@ Cadastrar pela API administrativa as IES, as rotas P1/P2 (e P3, a ser inativada)
 
 Preencher ambiente/commit, última execução, resultado obtido por variação, status, resumo, totais e defeitos. Usar ✅ passou, ❌ falhou, ⚠️ parcial, 🚫 bloqueado e ⏳ pendente; registrar a dependência específica quando impedir uma parte.
 
-Guardar a evidência da execução em **um JSON simples**, quando houver resultados reais. Não criar pastas de executor/evidências nem incluir credenciais, tokens ou dados pessoais. Preparar relatos reproduzidos em `api/issues/` pelo [modelo de API](../../../modelos/ISSUE-BUG-API.md), vinculando a issue quando publicada. Os esperados não devem ser ajustados para fazer um caso passar.
+Registrar **somente evidências de falhas**, em JSON simples diretamente no corpo da issue do GitHub, seguindo o [modelo de API](../../../modelos/ISSUE-BUG-API.md). Por solicitação de Cauan, não criar `api/issues/`, pastas de executor/evidências nem arquivos JSON de evidência no repositório. Não incluir credenciais, tokens ou dados pessoais. Vincular a issue aos casos; preservar os resultados esperados mesmo quando houver divergência.
 
 Commits seguem o [CONTRIBUTING](../../../../../docs/CONTRIBUTING.md), com autoria de Cauan e sem coautoria. Depois da revisão e integração do planejamento em `develop`, criar a branch própria de execução da HU; não registrar aprovação de caso por leitura do código.
 
 ## Riscos mapeados no código
 
-Os riscos abaixo vêm da leitura do código e orientam a execução. **Não são defeitos reproduzidos**: cada um só vira defeito depois de confirmado por HTTP ou na tela, com relato e issue.
+Os riscos abaixo foram levantados por leitura e orientaram a execução. Os cinco grupos confirmados por HTTP em 30/11 estão relacionados no registro abaixo; os demais continuam hipóteses ou verificações de UI, sem aprovação por leitura.
 
 | Risco | Evidência de leitura | Cobertura |
 | --- | --- | --- |
@@ -61,3 +61,21 @@ Os riscos abaixo vêm da leitura do código e orientam a execução. **Não são
 - **Massa:** HU-013 (reservas) e cadastros administrativos de rotas, frota e motoristas; HU-016 para conferir o efeito do rodízio na distribuição diária e HU-017 para a confirmação manual.
 - A HU-020 não tem coluna de situação nem rota de exclusão: o rodízio é substituído por uma nova confirmação.
 - Registrar cada parte verificada, falha ou impedimento; não aprovar caso inteiro quando houver impedimento.
+
+## Execução real — 30/11/2026
+
+Branch `test/execucao-api-hu-020`, criada da develop `5615e10deaf52cd3728f741c3215a7fb020b3dd4`; API na porta 8120, PostgreSQL 15 e MinIO próprios da stack `atu-qa-hu020`, fuso America/Fortaleza. Imagem construída com as dependências declaradas da base executada. Banco migrado pelo Alembic até `88_create_avisos`, sem `create_all`, mocks ou alteração de fonte do produto. O checkout principal e outras stacks foram preservados.
+
+Cadastros e reservas foram preparados por HTTP; usuários aprovados, representante exclusivo e documentos sintéticos foram semeados diretamente para autenticar os perfis. S1/S2/S3: 07/12, 14/12 e 21/12/2026. Leituras e recusas compararam snapshots de seis tabelas em conexões novas. A preparação/limpeza PC-05 apenas desativou configurações no banco isolado, sem excluir histórico; o ambiente terminou sem rodízio ativo e com frota/rotas restauradas. As reservas adicionais de capacidade foram canceladas pela API.
+
+| Defeito reproduzido | Casos | Issue |
+| --- | --- | --- |
+| Associação rota/ônibus descartada; permutação com três ônibus ausente de todo o ciclo | 002, 009 | [#566](https://github.com/GOUOCE/GOUCE-app/issues/566) |
+| Reservas de terça omitidas da previsão semanal | 004 | [#567](https://github.com/GOUOCE/GOUCE-app/issues/567) |
+| Reserva sem rota ativa provoca 500 na prévia | 004 | [#568](https://github.com/GOUOCE/GOUCE-app/issues/568) |
+| Duas configurações ativas após confirmações concorrentes | 008 | [#569](https://github.com/GOUOCE/GOUCE-app/issues/569) |
+| Validação manual/alerta contradizem o ônibus rotacionado sugerido | 009, 010 | [#570](https://github.com/GOUOCE/GOUCE-app/issues/570) |
+
+Issues classificadas como API/Back/HU-020, atribuídas a `jovirds`, autor do backend no PR #541. JSON das falhas somente nos corpos das issues. Três rodadas concorrentes tiveram sobreposição real: seis respostas 200, com duplicidade ativa na segunda rodada. Prévia com 52 semanas: 86,33 ms no ambiente local, sem representar teste de carga.
+
+Pendências de regra: início no passado (CT-003 parcial), instante da primeira troca e permitir ônibus arbitrário fora do rodízio (AC-15 versus bloqueio). Não foram abertas issues baseadas apenas nesses esperados inferidos. A seleção ignorada foi comprovada também com uma permutação que não aparece em nenhuma semana, e a recusa manual usa o próprio ônibus sugerido pelo sistema. Balanceamento de quilometragem não foi validado: faltam dados/contrato e definição da medição; essa parte do CT-002 não foi aprovada. UI não executada.
