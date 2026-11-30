@@ -854,6 +854,44 @@ class TestListaEmbarqueCancelamento(unittest.TestCase):
         )
         self.assertTrue(result["somente_leitura"])
 
+    def test_agendados_sem_distribuicao_tem_mensagem_propria(self):
+        """Issue #559: há alunos agendados, mas a distribuição do dia não foi confirmada."""
+        from datetime import time
+        from src.modulos.crud_basicos.domain.entities.faculdade import FaculdadeORM
+        from src.modulos.rotas.model.entities.rota_principal import RotaPrincipalORM
+
+        ufc = self.session.get(FaculdadeORM, 1)
+        self.session.add(RotaPrincipalORM(
+            id=2, nome="Rota UFC", horario_saida=time(7, 0), horario_retorno=time(18, 0),
+            ativo=True, faculdades_ida=[ufc], faculdades_volta=[ufc],
+        ))
+        dia = date(2026, 11, 30)
+        for i, (aluno, ida, volta) in enumerate([(70, True, True), (71, True, False)]):
+            self.session.add(self.AgendamentoORM(
+                id=700 + i, aluno_id=aluno, data=dia, usa_ida=ida, usa_volta=volta,
+                ies_destino_id=1 if ida else None, ies_origem_id=1 if volta else None, status="ATIVO",
+            ))
+        self.session.add(self.AgendamentoORM(
+            id=710, aluno_id=72, data=dia, usa_ida=True, usa_volta=False, ies_destino_id=1, status="CANCELADO",
+        ))
+        self.session.commit()
+        service = ListaEmbarqueService(self.session)
+
+        resultado = service.listar(dia, rota_id=2)
+        self.assertEqual(resultado["total_alunos_alocados"], 0)
+        self.assertFalse(resultado["permite_imprimir"])
+        self.assertEqual(
+            resultado["mensagem"],
+            "Há 2 alunos agendados para esta rota, mas a distribuição do dia ainda não foi confirmada.",
+        )
+        # só a volta: só o aluno 70 agendou
+        self.assertIn("Há 1 aluno agendado", service.listar(dia, rota_id=2, turno="volta")["mensagem"])
+        # outra IES do representante: nada a mostrar
+        self.assertEqual(
+            service.listar(dia, rota_id=2, faculdade_id=99)["mensagem"],
+            "Não há registros de viagens ou agendamentos para a data selecionada.",
+        )
+
     def test_listar_ignora_agendamento_cancelado(self):
         """CA-06: agendamento com status CANCELADO é ignorado na lista."""
         self.session.query(self.AgendamentoORM).filter_by(id=100).update(

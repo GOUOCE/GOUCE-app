@@ -9,6 +9,8 @@ import { ChevronLeft, Phone, ChevronDown } from 'lucide-react-native';
 import { editarPerfilSchema, EditarPerfilFormData } from '@/schemas/perfilSchema';
 import { useAuth } from '@contexts/AuthContext';
 import { userService } from '@/services/userService';
+import { bairroService, BairroItem } from '@/services/bairroService';
+import { bairroInicialDoPerfil, idDoBairroPeloNome, nomesDeBairrosAtivos } from '@/utils/bairroPerfil';
 import { getErrorMessage } from '@/utils/errorUtils';
 import { AppPopup, PopupType } from '@/components/ui/AppPopup';
 import { abreviarParaLargura } from '../../utils/abreviarTexto';
@@ -114,11 +116,14 @@ export default function EditarPerfilScreen() {
     setPopup((prev) => ({ ...prev, visible: false }));
   };
 
-  const { control, handleSubmit, formState: { errors, isDirty }, reset } = useForm<EditarPerfilFormData>({
+  const [bairros, setBairros] = useState<BairroItem[]>([]);
+  const [bairroIdOriginal, setBairroIdOriginal] = useState<number | null>(null);
+
+  const { control, handleSubmit, formState: { errors, isDirty }, reset, setError } = useForm<EditarPerfilFormData>({
     resolver: zodResolver(editarPerfilSchema),
     defaultValues: {
       telefone: (user?.telefone || '').replace(/\D/g, ''),
-      bairro: user?.bairro || 'Croatá',
+      bairro: user?.bairro || '',
     }
   });
 
@@ -136,11 +141,16 @@ export default function EditarPerfilScreen() {
         if (!user) return;
         setIsLoading(true);
         try {
-          const profile = await userService.getProfile();
+          const [profile, lista] = await Promise.all([
+            userService.getProfile(),
+            bairroService.listarBairros().catch(() => [] as BairroItem[]),
+          ]);
           if (!ativo) return;
+          setBairros(lista);
+          setBairroIdOriginal(typeof profile.bairro_id === 'number' ? profile.bairro_id : null);
           reset({
             telefone: (profile.telefone || user.telefone || '').replace(/\D/g, ''),
-            bairro: profile.bairro_id || user.bairro || 'Croatá',
+            bairro: bairroInicialDoPerfil(profile) || user.bairro || '',
           });
         } catch (error) {
           console.error('Erro ao carregar perfil:', error);
@@ -178,9 +188,16 @@ export default function EditarPerfilScreen() {
   const onSubmit = async (data: EditarPerfilFormData) => {
     setIsLoading(true);
     try {
+      // O backend recebe o id numérico do bairro; sem mudança, o bairro nem é reenviado.
+      const bairroId = idDoBairroPeloNome(bairros, data.bairro);
+      if (bairroId === null && data.bairro !== bairroInicialDoPerfil({ bairro: user?.bairro })) {
+        setError('bairro', { type: 'validate', message: 'Selecione um bairro da lista' });
+        setIsLoading(false);
+        return;
+      }
       await userService.updateProfile({
         telefone: data.telefone,
-        bairro_id: data.bairro,
+        ...(bairroId !== null && bairroId !== bairroIdOriginal ? { bairro_id: bairroId } : {}),
       });
 
       await updateUser({
@@ -270,7 +287,7 @@ export default function EditarPerfilScreen() {
               <CustomSelect
                 label="Bairro / Localidade *"
                 value={value}
-                options={['Centro', 'Croatá', 'Bairro Novo', 'Planalto', 'Serra', 'Outro']}
+                options={nomesDeBairrosAtivos(bairros)}
                 onSelect={onChange}
                 error={!!errors.bairro}
               />
