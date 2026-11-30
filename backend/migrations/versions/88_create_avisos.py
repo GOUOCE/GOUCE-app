@@ -1,7 +1,7 @@
 """create aviso and notificacao tables for mural de avisos (HU-023) and notificacoes (HU-024)
 
-Revision ID: 86_create_avisos
-Revises: 85_repair_orm_timestamp_columns
+Revision ID: 88_create_avisos
+Revises: 87_indice_relatorio_transporte
 """
 from typing import Sequence, Union
 
@@ -9,8 +9,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision: str = "86_create_avisos"
-down_revision: Union[str, None] = "85_repair_orm_timestamp_columns"
+revision: str = "88_create_avisos"
+down_revision: Union[str, None] = "87_indice_relatorio_transporte"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

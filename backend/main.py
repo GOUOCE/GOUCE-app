@@ -18,6 +18,9 @@ from src.modulos.alocacao_diaria.interface.http.alocacao_routes import router as
 from src.modulos.alocacao_diaria.interface.http.rodizio_routes import router as rodizio_router
 from src.modulos.agendamentos.interface.http.agendamento_routes import router as agendamento_router, router_legacy
 from src.modulos.avisos.interface.http.aviso_routes import router as aviso_router
+from src.modulos.relatorios.interface.http.relatorio_transporte_routes import (
+    router as relatorio_transporte_router,
+)
 
 app = FastAPI(
     title="API GOUCE",
@@ -50,6 +53,7 @@ app.include_router(rota_complementar_router)
 app.include_router(agendamento_router)
 app.include_router(alocacao_router)
 app.include_router(rodizio_router)
+app.include_router(relatorio_transporte_router)
 app.include_router(router_legacy)
 app.include_router(aviso_router)
 
