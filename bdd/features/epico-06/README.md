@@ -53,7 +53,7 @@ bdd/features/epico-06/
 
 - Todos os critérios de aceite e fluxos alternativos de `docs/requisitos.md` (seção 7.7) têm ao menos um cenário.
 - Cenários de API, persistência, integridade (RNF-012), histórico (RN-004) e acesso por perfil estão marcados com `@teste_api @nao_automatizavel_via_appium`.
-- Mensagens de interface vêm de `docs/requisitos.md`; como a API ainda não existe, os códigos de status de API (`422`, `403`, `401`) seguem o padrão dos outros épicos e devem ser confirmados na implementação.
+- Mensagens de interface vêm de `docs/requisitos.md`; os códigos de status da API de presença (`422`, `403`, `401`) foram conferidos com o back da `develop` (PR #553). Os da HU-022 seguem o padrão dos outros épicos e devem ser confirmados na implementação.
 - Arquivos validados com o parser oficial `@cucumber/gherkin`.
 
 ## Decisões do PO (issue #537) e o que falta implementar
@@ -72,7 +72,7 @@ O PO não respondeu a tempo; seguimos as sugestões ⭐ da issue #537 e elas já
 
 **Sem implementação:**
 
-- **HU-021, backend:** não existe tabela, API nem regra de presença. O que há de frequência está só no front, na branch `feature/hu-021-registro-embarque-frequencia` (sem PR), que chama `PATCH /alocacao-diaria/lista-embarque/frequencia` e espera `status_presenca`, `total_presentes`, `total_faltas` e `somente_leitura` na lista de embarque; nada disso existe na API.
+- **HU-021:** o back da presença está na `develop` (PR #553: `PATCH /alocacao-diaria/lista-embarque/frequencia`, `status_presenca`, `total_presentes`, `total_faltas`, `total_pendentes` e `somente_leitura` na lista de embarque) e o front está no PR #554 (`feature/hu-021-registro-embarque-frequencia`), ainda aberto. A presença é gravada por reserva (agendamento), não por trecho; o BDD descreve a presença por aluno e por viagem.
 - **HU-022:** não há API, tela nem menu "Relatórios".
 
 **Ponto ainda em aberto:**
