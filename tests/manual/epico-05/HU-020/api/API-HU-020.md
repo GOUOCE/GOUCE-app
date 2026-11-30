@@ -12,16 +12,16 @@
 | Base do planejamento | `develop` `75269513` (módulo `backend/src/modulos/alocacao_diaria/`, `rodizio_routes.py`, `rodizio_service.py` e a influência em `alocacao_service.py` e `distribuicao.py`), migration `83_create_rodizio_frota`, head atual `87_indice_relatorio_transporte` |
 | Branch de planejamento | `test/planejamento-api-ui-hu-020`, com entrega para `develop` |
 | Revisão do planejamento | 30/11/2026 — requisitos 7.6.5 (HU-020), BDD `HU-020.feature` e leitura do código da `develop` |
-| Ambiente | A preencher — URL, SHA testado, banco e fuso; base analisada `develop` `75269513`, PostgreSQL 15, Alembic `87_indice_relatorio_transporte`, `America/Fortaleza` |
+| Ambiente | HTTP real `http://127.0.0.1:8120`; develop `5615e10deaf52cd3728f741c3215a7fb020b3dd4`; stack Docker `atu-qa-hu020`; PostgreSQL 15, banco `hu020_qa`; Alembic `88_create_avisos`; `America/Fortaleza` |
 | Total de casos | 11 |
-| Última execução | Não realizada |
+| Última execução | 30/11/2026 — branch `test/execucao-api-hu-020`, criada da develop atualizada |
 | Testador | LLM — execução de API; Cauan Ricardo — revisão |
 
 ## Resultado geral
 
 | Situação | Total | ✅ Passaram | ❌ Falharam | ⚠️ Parciais | 🚫 Bloqueados | ⏳ Pendentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ⏳ Não executada | 11 | 0 | 0 | 0 | 0 | 11 |
+| Execução parcial | 11 | 3 | 2 | 1 | 0 | 5 |
 
 ## Pré-condições
 
@@ -51,17 +51,17 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU020-API-001 | Contexto do rodízio: rotas e ônibus ativos e configuração vigente | Sem rodízio ativo: GET `/rodizio-frota` com V1, V2, V3 ativos, V4 inativo e P3 inativa; depois inativar V3 e consultar de novo. | 200 com `ativa` falso, rotas e ônibus ativos; inativos e rota inativa fora da lista. | ⏳ PENDENTE | BDD: rotas ativas; AC-01 pede também o ônibus vinculado a cada rota. |
-| CT-HU020-API-002 | Prévia: troca de ônibus entre as rotas e rotação semanal, sem gravar | S1, 4 semanas; ida e volta: P1→V2 e P2→V1 (a troca do BDD); contagem de `rodizio_frota` antes e depois; variação com P3→V3 (3 rotas e 3 ônibus). | 200; semana 1 igual à configuração enviada; nas seguintes os ônibus alternam; sem ônibus repetido no turno; nada gravado. | ⏳ PENDENTE | Risco de leitura: a prévia calcula o ônibus pelo índice da rota e ignora o ônibus escolhido, e a semana 1 sai trocada. |
-| CT-HU020-API-003 | Prévia: período, semanas e datas | `data_inicio` numa quarta, no passado, `2026-02-30`, `23-11-2026` e ausente; `semanas` 1, 52, 0, 53, `-1`, `abc` e omitido. | Segunda-feira da semana normalizada; 1 e 52 aceitos e 0 e 53 recusados com 422, sem erro 500. | ⏳ PENDENTE | Risco de leitura: aceita data no passado sem aviso; 52 semanas chamam a demanda uma vez por semana. |
-| CT-HU020-API-004 | Prévia: alerta de capacidade pela demanda prevista | V2 (2 assentos + 1 em pé = 3) em P1 na ida com 3 e com 4 reservas na segunda S1; V1 (3+2 = 5) com 5 e 6; reserva só na terça; reservas na segunda S2 com rodízio de 2 semanas; reserva sem rota ativa. | Sem alerta no limite e com alerta acima, com a mensagem do requisito; a demanda por turno bate com o banco. | ⏳ PENDENTE | Risco de leitura: a demanda usa só a segunda-feira de cada semana; reservas de outros dias não contam. |
+| CT-HU020-API-001 | Contexto do rodízio: rotas e ônibus ativos e configuração vigente | Sem rodízio ativo: GET `/rodizio-frota` com V1, V2, V3 ativos, V4 inativo e P3 inativa; depois inativar V3 e consultar de novo. | 200 com `ativa` falso, rotas e ônibus ativos; inativos e rota inativa fora da lista. | ✅ PASSOU | BDD: rotas ativas; AC-01 pede também o ônibus vinculado a cada rota. |
+| CT-HU020-API-002 | Prévia: troca de ônibus entre as rotas e rotação semanal, sem gravar | S1, 4 semanas; ida e volta: P1→V2 e P2→V1 (a troca do BDD); contagem de `rodizio_frota` antes e depois; variação com P3→V3 (3 rotas e 3 ônibus). | 200; semana 1 igual à configuração enviada; nas seguintes os ônibus alternam; sem ônibus repetido no turno; nada gravado. | ❌ FALHOU | Risco de leitura: a prévia calcula o ônibus pelo índice da rota e ignora o ônibus escolhido, e a semana 1 sai trocada. |
+| CT-HU020-API-003 | Prévia: período, semanas e datas | `data_inicio` numa quarta, no passado, `2026-02-30`, `23-11-2026` e ausente; `semanas` 1, 52, 0, 53, `-1`, `abc` e omitido. | Segunda-feira da semana normalizada; 1 e 52 aceitos e 0 e 53 recusados com 422, sem erro 500. | ⚠️ PARCIAL | Risco de leitura: aceita data no passado sem aviso; 52 semanas chamam a demanda uma vez por semana. |
+| CT-HU020-API-004 | Prévia: alerta de capacidade pela demanda prevista | V2 (2 assentos + 1 em pé = 3) em P1 na ida com 3 e com 4 reservas na segunda S1; V1 (3+2 = 5) com 5 e 6; reserva só na terça; reservas na segunda S2 com rodízio de 2 semanas; reserva sem rota ativa. | Sem alerta no limite e com alerta acima, com a mensagem do requisito; a demanda por turno bate com o banco. | ❌ FALHOU | Risco de leitura: a demanda usa só a segunda-feira de cada semana; reservas de outros dias não contam. |
 
 ### Seção B — Validações e conflitos
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU020-API-005 | Ônibus e rotas inexistentes ou inativos, itens vazios e placa normalizada | Prévia e confirmação com V4 (inativo), V3 inativado depois de listado, `ZZZ9Z99`, P3 inativa, rota `999`, `itens: []` e a placa `abc-1d23`. | 409 para ônibus e 422 para rota e itens vazios, com as mensagens do código; nada gravado; a placa em minúsculas e com hífen é normalizada. | ⏳ PENDENTE | Risco de leitura: a mensagem do ônibus não informa a placa e usa 409 enquanto a rota usa 422. |
-| CT-HU020-API-006 | Conflitos: mesmo ônibus em duas rotas e rota repetida no turno | V1 em P1 e P2 no mesmo turno; P1 duas vezes no mesmo turno; V1 em P1 na ida e na volta; V1 em P1 na ida e em P2 na volta; item sem `turno`. | 409 e 422 com as mensagens do código nos conflitos; ida e volta com o mesmo ônibus aceitos; nada gravado nas recusas. | ⏳ PENDENTE | BDD: mesmo ônibus em duas rotas; RN-003 é por turno do dia (decisão do PO na #465). |
+| CT-HU020-API-005 | Ônibus e rotas inexistentes ou inativos, itens vazios e placa normalizada | Prévia e confirmação com V4 (inativo), V3 inativado depois de listado, `ZZZ9Z99`, P3 inativa, rota `999`, `itens: []` e a placa `abc-1d23`. | 409 para ônibus e 422 para rota e itens vazios, com as mensagens do código; nada gravado; a placa em minúsculas e com hífen é normalizada. | ✅ PASSOU | Risco de leitura: a mensagem do ônibus não informa a placa e usa 409 enquanto a rota usa 422. |
+| CT-HU020-API-006 | Conflitos: mesmo ônibus em duas rotas e rota repetida no turno | V1 em P1 e P2 no mesmo turno; P1 duas vezes no mesmo turno; V1 em P1 na ida e na volta; V1 em P1 na ida e em P2 na volta; item sem `turno`. | 409 e 422 com as mensagens do código nos conflitos; ida e volta com o mesmo ônibus aceitos; nada gravado nas recusas. | ✅ PASSOU | BDD: mesmo ônibus em duas rotas; RN-003 é por turno do dia (decisão do PO na #465). |
 
 ### Seção C — Confirmação e persistência
 
@@ -109,8 +109,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- HTTP 200 sem rodízio: somente P1/P2 e V1/V2/V3 ativos, ordenados por nome/placa, com os campos previstos. Inativação e reativação de V3 refletidas no contexto. GET não alterou as seis tabelas conferidas. O contexto com configuração ativa foi conferido também no CT-007. A necessidade do vínculo atual por rota na UI não foi avaliada nesta execução de API.
+- Status: ✅ Passou.
 
 ---
 
@@ -139,8 +139,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- HTTP 200 sem gravação. A seleção P1→V2/P2→V1 foi substituída por P1→V1/P2→V2 na semana inicial, nos dois turnos; a rotação posterior seguiu essa ordenação. No controle com três ônibus o ciclo foi válido, mas a permutação P1→V2/P2→V1/P3→V3 não apareceu em nenhuma das três semanas: a seleção é ignorada independentemente da definição de qual semana inicia a troca. Intervalos de segunda a domingo e unicidade por turno corretos. Balanceamento de quilometragem não verificável: faltam dados/contrato e definição da medição; não foi aprovado por leitura do código.
+- Status: ❌ Falhou.
 
 ---
 
@@ -166,8 +166,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- HTTP 200 para 1 e 52 semanas, com normalização da quarta para segunda e padrão de 4 semanas. Tempos locais: 17,05 ms (1) e 86,33 ms (52), abaixo de 3 s; medição funcional, sem carga. Semanas 0/53/-1/abc e datas inválida, mal formatada e ausente retornaram 422 sem gravação. Data passada foi aceita com 200 sem aviso. Esta subvariação usa esperado inferido e permanece aguardando decisão do PO; sem issue para essa política.
+- Status: ⚠️ Parcial.
 
 ---
 
@@ -195,8 +195,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Limites 3/4 em V2 e 5/6 em V1 corretos; ida e volta contadas separadamente (6 ida/3 volta), mensagem de alerta exata e confirmação acima da capacidade aceita com 200. Reservas transferidas pela API para terça 08/12 sumiram da previsão semanal (demanda 0, sem alerta); ao transferir para segunda S2, a segunda semana mostrou 6. Com P1 inativada e reservas ativas em 07/12, a prévia para P2 retornou 500 {"detail":"Erro interno do servidor"}, em vez de recusa de domínio 422. Leituras/recusas não alteraram tabelas; P1 restaurada e reservas de capacidade canceladas pela API.
+- Status: ❌ Falhou.
 
 ---
 
@@ -224,8 +224,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Prévia e confirmação recusaram ônibus inativo/inexistente com 409, rota inativa/inexistente e itens vazios com 422, código RODIZIO_INVALIDO e mensagens exatas. V3 foi inativado após ser listado e recusado nos dois endpoints. abc-1d23 foi normalizado para ABC1D23 na prévia e na persistência. Recusas preservaram rodízio, reservas, distribuição e auditoria; frota restaurada.
+- Status: ✅ Passou.
 
 ---
 
@@ -250,8 +250,8 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Mesmo ônibus em duas rotas na ida: 409 com mensagem exata; mesma rota repetida na ida: 422 com mensagem exata. Turno omitido assumiu ida e detectou o conflito. Mesmo ônibus em ida e volta da mesma rota e de rotas diferentes aceito na prévia e confirmação (200). Todas as recusas deixaram o banco inalterado.
+- Status: ✅ Passou.
 
 ---
 
@@ -425,3 +425,11 @@ Todas as chamadas usam o token do administrador, salvo indicação. Executar na 
 - Decisão do PO: o rodízio **deve considerar a quilometragem percorrida** (RF-023 e história de usuário). O código atual não usa quilometragem; o CT-HU020-API-002 registra a divergência.
 - A prévia nunca grava; a confirmação desativa a configuração anterior. Cada caso deve conferir `rodizio_frota` e `rodizio_frota_item` em nova conexão.
 - Nenhum caso foi executado nesta entrega. Preencher os resultados por variação, sem confundir defeito reproduzido, risco de leitura e dependência ausente.
+
+## Registro desta execução
+
+Base executada: `5615e10deaf52cd3728f741c3215a7fb020b3dd4`, obtida da develop em 30/11/2026. Imagem própria construída com as dependências declaradas nessa base; PostgreSQL isolado migrado pelo Alembic até `88_create_avisos`. O head 87 do planejamento foi superado na develop. Sem mock, `create_all` ou substituição de dependências do produto. Cadastros e reservas foram criados pela API; apenas identidades aprovadas/perfis/documentos sintéticos foram semeados diretamente no banco.
+
+S1 = 07/12/2026, S2 = 14/12/2026, S3 = 21/12/2026. Leituras e recusas compararam snapshots em novas conexões das tabelas `rodizio_frota`, `rodizio_frota_item`, `agendamento`, `alocacao_diaria`, `alocacao_aluno` e `log_auditoria`. Desativação SQL do rodízio foi usada apenas na preparação/limpeza PC-05 do banco isolado, sem excluir histórico. Scripts e estado temporários ficaram fora do Git.
+
+Somente falhas possuem JSON de evidência, diretamente no corpo das issues do GitHub. Não há pasta de execução/evidência nem arquivo JSON de evidência no repositório. Os 10 casos de UI permanecem pendentes.
