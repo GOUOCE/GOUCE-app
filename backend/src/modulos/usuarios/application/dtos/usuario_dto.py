@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, ValidationInfo, field_validator
 from src.shared.enums.status_cadastro_enum import StatusCadastroEnum
@@ -345,4 +345,5 @@ class AtualizarAlunoDTO(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     telefone: str | None = Field(default=None, max_length=20, description="Novo telefone do aluno")
-    bairro_id: int | str | None = Field(default=None, description="Novo ID do bairro")
+    # Sem coerção do Pydantic (true viraria 1): o caso de uso valida o tipo e a existência do bairro.
+    bairro_id: Any = Field(default=None, description="Novo ID do bairro")

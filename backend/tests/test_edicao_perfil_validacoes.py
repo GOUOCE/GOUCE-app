@@ -353,7 +353,7 @@ class EdicaoPerfilValidacoesTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_bairro_invalido_e_rejeitado_com_422_antes_da_persistencia(self):
         # Issue #556: texto não numérico, vazio e id inexistente não gravam nada.
-        for valor in ("Croatá", "   ", "99999", 99999, 0, -3):
+        for valor in ("Croatá", "   ", "99999", 99999, 0, -3, True, 1.5, [2]):
             with self.subTest(bairro_id=valor):
                 self.repository.update_calls.clear()
                 status, body = await self.asgi_request("/usuarios/me", {"bairro_id": valor})

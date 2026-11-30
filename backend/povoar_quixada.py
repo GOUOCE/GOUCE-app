@@ -212,7 +212,7 @@ def povoar_dados_quixada():
             identificacao_genero="Homem",
             identificacao_sexual="Heterossexual",
             raca="Parda",
-            transgenero="nao",
+            transgenero="Não",
             data_nascimento=20010515,
             tem_filhos=False,
             termos_de_uso=True
@@ -245,7 +245,7 @@ def povoar_dados_quixada():
             identificacao_genero="Homem",
             identificacao_sexual="Heterossexual",
             raca="Parda",
-            transgenero="nao",
+            transgenero="Não",
             data_nascimento=20020820,
             tem_filhos=False,
             termos_de_uso=True
@@ -279,7 +279,7 @@ def povoar_dados_quixada():
             identificacao_genero="Mulher",
             identificacao_sexual="Heterossexual",
             raca="Branca",
-            transgenero="nao",
+            transgenero="Não",
             data_nascimento=20030310,
             tem_filhos=False,
             termos_de_uso=True
@@ -313,7 +313,7 @@ def povoar_dados_quixada():
             identificacao_genero="Mulher",
             identificacao_sexual="Heterossexual",
             raca="Branca",
-            transgenero="nao",
+            transgenero="Não",
             data_nascimento=20011125,
             tem_filhos=False,
             termos_de_uso=True
