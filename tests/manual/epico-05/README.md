@@ -1,6 +1,6 @@
 # Testes manuais — Épico 05 — Alocação e Distribuição Logística
 
-Suítes essenciais da **HU-016 — Distribuição de Alunos nos Ônibus**, **HU-017 — Alocação de Motoristas às Rotas**, **HU-018 — Visualização da Lista de Embarque**, **HU-019 — Consulta de Alocação Diária** e **HU-020 — Rotatividade Inteligente / Rodízio Semanal**: **97 casos, sendo 50 de API e 47 de UI**. A HU-020 chegou a ser adiada pelo PO na [issue #465](https://github.com/GOUOCE/GOUCE-app/issues/465), mas foi implementada (back na `develop`, PR #541; front no PR #535, branch `feature/front-hu020`) e os requisitos e o BDD já a tratam como ativa; a API da HU-020 foi executada em 30/11/2026 e a UI permanece pendente. As execuções de API incorporadas nesta base registram **HU-016: 6 passaram e 5 falharam**; **HU-017: 5 passaram, 4 falharam e 1 parcial**; **HU-018: 5 passaram e 4 falharam**; **HU-019: 6 passaram, 2 falharam e 1 parcial**; **HU-020: 5 passaram, 5 falharam e 1 parcial**. Total: **27 passaram, 20 falharam, 3 parciais e 47 sem resultado incorporado nesta base** (somente UI). Execuções em outras branches mantêm seu histórico separado.
+Suítes essenciais da **HU-016 — Distribuição de Alunos nos Ônibus**, **HU-017 — Alocação de Motoristas às Rotas**, **HU-018 — Visualização da Lista de Embarque**, **HU-019 — Consulta de Alocação Diária** e **HU-020 — Rotatividade Inteligente / Rodízio Semanal**: **97 casos, sendo 50 de API e 47 de UI**. A HU-020 chegou a ser adiada pelo PO na [issue #465](https://github.com/GOUOCE/GOUCE-app/issues/465), mas foi implementada (back na `develop`, PR #541; front no PR #535, branch `feature/front-hu020`) e os requisitos e o BDD já a tratam como ativa; a API da HU-020 foi executada em 30/11/2026 e a UI permanece pendente. As execuções de API incorporadas nesta base registram **HU-016: 6 passaram e 5 falharam**; **HU-017: 5 passaram, 4 falharam e 1 parcial**; **HU-018: 5 passaram e 4 falharam**; **HU-019: 6 passaram, 2 falharam e 1 parcial**; **HU-020 após reteste: 8 passaram, 0 falharam e 3 parciais**. Total: **30 passaram, 15 falharam, 5 parciais e 47 sem resultado incorporado nesta base** (somente UI). Execuções em outras branches mantêm seu histórico separado.
 
 ## Índice das suítes
 
@@ -10,7 +10,7 @@ Suítes essenciais da **HU-016 — Distribuição de Alunos nos Ônibus**, **HU-
 | HU-017 | Alocação de Motoristas às Rotas | [10 casos: 5 passaram, 4 falharam, 1 parcial](HU-017/api/API-HU-017.md) | [9 casos pendentes](HU-017/ui/UI-HU-017.md) |
 | HU-018 | Visualização da Lista de Embarque | [9 casos: 5 passaram, 4 falharam](HU-018/api/API-HU-018.md) | [10 casos pendentes](HU-018/ui/UI-HU-018.md) |
 | HU-019 | Consulta de Alocação Diária | [9 casos: 6 passaram, 2 falharam, 1 parcial](HU-019/api/API-HU-019.md) | [9 casos pendentes](HU-019/ui/UI-HU-019.md) |
-| HU-020 | Rotatividade Inteligente / Rodízio Semanal | [11 casos: 5 passaram, 5 falharam, 1 parcial](HU-020/api/API-HU-020.md) | [10 casos pendentes](HU-020/ui/UI-HU-020.md) |
+| HU-020 | Rotatividade Inteligente / Rodízio Semanal | [11 casos: 8 passaram, 3 parciais após reteste](HU-020/api/API-HU-020.md) | [10 casos pendentes](HU-020/ui/UI-HU-020.md) |
 | **Total** | **5 HUs** | **50** | **47** |
 
 Cada HU tem um [guia de execução da API](HU-016/api/README.md) (`api/README.md`) com a base analisada, a preparação da massa, as conferências e os **riscos mapeados no código**.
@@ -84,7 +84,7 @@ Os riscos de cada HU estão detalhados no guia `api/README.md` da HU. Resumo do 
 
 ## Registro dos resultados
 
-Preencher ambiente/commit, data, resultado obtido, status, resumo, totais e defeitos apenas na execução. Preservar o esperado mesmo quando a implementação divergir. Contabilização após incorporar as execuções de API HU-016 a HU-020: **27 passaram, 20 falharam, 3 parciais e 47 casos de UI sem execução incorporada**. Registrar HTTP e corpo na API, evidências visuais na UI e consultas de persistência quando pedidas, sem credenciais, tokens ou dados pessoais. Relatos `.md` de defeitos são preparados depois da reprodução; a publicação no GitHub fica para a etapa de execução e revisão.
+Preencher ambiente/commit, data, resultado obtido, status, resumo, totais e defeitos apenas na execução. Preservar o esperado mesmo quando a implementação divergir. Contabilização após incorporar as execuções de API HU-016 a HU-020: **30 passaram, 15 falharam, 5 parciais e 47 casos de UI sem execução incorporada**. Registrar HTTP e corpo na API, evidências visuais na UI e consultas de persistência quando pedidas, sem credenciais, tokens ou dados pessoais. Relatos `.md` de defeitos são preparados depois da reprodução; a publicação no GitHub fica para a etapa de execução e revisão.
 
 ## Execução de API HU-018 — 17/11/2026
 
@@ -111,3 +111,9 @@ Branch `test/execucao-api-hu-020`, criada da develop atualizada `5615e10deaf52cd
 Falhas reproduzidas: [#566](https://github.com/GOUOCE/GOUCE-app/issues/566) (associação rota/ônibus ignorada), [#567](https://github.com/GOUOCE/GOUCE-app/issues/567) (demanda de terça omitida), [#568](https://github.com/GOUOCE/GOUCE-app/issues/568) (reserva sem rota causa 500), [#569](https://github.com/GOUOCE/GOUCE-app/issues/569) (duas configurações ativas por concorrência) e [#570](https://github.com/GOUOCE/GOUCE-app/issues/570) (confirmação manual recusa a própria sugestão semanal). Classificadas como API/Back/HU-020 e atribuídas a `jovirds`, autor do backend no PR #541. Apenas essas falhas possuem JSON no corpo das issues; nenhuma pasta/arquivo de evidências foi adicionada.
 
 Data passada permanece como subvariação parcial aguardando o PO. Instante da primeira troca, política de ônibus arbitrário fora do rodízio e medição de quilometragem também precisam de definição; não foram tratados como aprovações nem defeitos inferidos. A perda da seleção foi comprovada por permutação ausente de todo o ciclo e a inconsistência manual pela rejeição da própria sugestão. O banco isolado terminou sem rodízio ativo; frota e rotas restauradas. Nenhum resultado anterior ou caso de UI foi reexecutado nesta entrega.
+
+## Reteste de API HU-020 após correções — 30/11/2026
+
+Branch `fix/api-hu-020`, criada da develop `dbcfbfc77`; código `250ad65f8940fd9d86b36f016cc929524c48fa60`, API na porta 8220 e banco isolado migrado até `89_rodizio_ativo_unico`. As cinco issues #566 a #570 tiveram seus cenários retestados com sucesso. Suíte completa: **8 passaram, 0 falharam e 3 ficaram parciais**; **223 chamadas HTTP reais**, dez rodadas concorrentes sobrepostas e vinte respostas 200 com um único ativo ao final de cada rodada.
+
+Passaram também 37 testes automatizados de cálculo/distribuição/escala, 6 integrações PostgreSQL e a verificação da migration sobre duplicatas existentes, preservando histórico. Os casos 002/003/010 mantêm pendências específicas (quilometragem, data passada e política de ônibus arbitrário fora do rodízio). Histórico inicial acima preservado; resultados e métodos atuais na [suíte](HU-020/api/API-HU-020.md) e no [guia](HU-020/api/README.md). UI não executada; nenhum novo JSON de evidência foi publicado, pois o reteste não reproduziu falhas.

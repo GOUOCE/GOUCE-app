@@ -1,6 +1,6 @@
 # Como executar os testes manuais de API — HU-020
 
-Execução pela **LLM**, com revisão de **Cauan Ricardo**. [Suíte de API: 11 casos](API-HU-020.md). Em **30/11/2026**, foram abordados os 11 casos: **5 passaram, 5 falharam e 1 ficou parcial**. A [UI tem 10 casos](../ui/UI-HU-020.md), ainda pendentes de execução manual por Cauan.
+Execução pela **LLM**, com revisão de **Cauan Ricardo**. [Suíte de API: 11 casos](API-HU-020.md). Após as correções e o reteste em **30/11/2026**: **8 passaram, 0 falharam e 3 ficaram parciais**. Os cenários das cinco issues #566 a #570 passaram no escopo corrigido. A execução inicial (5 passaram, 5 falharam e 1 parcial) está preservada no registro histórico abaixo. A [UI tem 10 casos](../ui/UI-HU-020.md), pendentes de execução manual por Cauan.
 
 ## Base e fontes
 
@@ -9,7 +9,7 @@ Planejamento na branch `test/planejamento-api-ui-hu-020`, com entrega para `deve
 ## 1. Preparar a execução
 
 1. Quando a execução for solicitada, criar a branch própria de testes e registrar o commit exato do build.
-2. Usar API e PostgreSQL reais em stack isolada com as migrations da `develop`. O planejamento usou head `87_indice_relatorio_transporte`; a execução em `5615e10d` aplicou `88_create_avisos`. Anotar URL, SHA, data/fuso e revisão aplicada.
+2. Usar API e PostgreSQL reais em stack isolada com as migrations da branch. O planejamento usou head 87, a execução inicial aplicou `88_create_avisos` e o reteste das correções aplicou `89_rodizio_ativo_unico`. Anotar URL, SHA, data/fuso e revisão aplicada.
 3. Confirmar no OpenAPI as rotas `/rodizio-frota`, `/rodizio-frota/preview` e `/rodizio-frota/confirmar`, por HTTP.
 4. Obter os tokens em `POST /auth/login` e manter fora do Git.
 
@@ -35,7 +35,7 @@ Commits seguem o [CONTRIBUTING](../../../../../docs/CONTRIBUTING.md), com autori
 
 ## Riscos mapeados no código
 
-Os riscos abaixo foram levantados por leitura e orientaram a execução. Os cinco grupos confirmados por HTTP em 30/11 estão relacionados no registro abaixo; os demais continuam hipóteses ou verificações de UI, sem aprovação por leitura.
+Os riscos abaixo registram a análise e a execução inicial. Os cinco grupos confirmados por HTTP foram corrigidos e retestados no commit `250ad65f8`, conforme o registro de reteste ao fim deste guia. Os demais continuam hipóteses, pendências de regra ou verificações de UI, sem aprovação por leitura.
 
 | Risco | Evidência de leitura | Cobertura |
 | --- | --- | --- |
@@ -79,3 +79,39 @@ Cadastros e reservas foram preparados por HTTP; usuários aprovados, representan
 Issues classificadas como API/Back/HU-020, atribuídas a `jovirds`, autor do backend no PR #541. JSON das falhas somente nos corpos das issues. Três rodadas concorrentes tiveram sobreposição real: seis respostas 200, com duplicidade ativa na segunda rodada. Prévia com 52 semanas: 86,33 ms no ambiente local, sem representar teste de carga.
 
 Pendências de regra: início no passado (CT-003 parcial), instante da primeira troca e permitir ônibus arbitrário fora do rodízio (AC-15 versus bloqueio). Não foram abertas issues baseadas apenas nesses esperados inferidos. A seleção ignorada foi comprovada também com uma permutação que não aparece em nenhuma semana, e a recusa manual usa o próprio ônibus sugerido pelo sistema. Balanceamento de quilometragem não foi validado: faltam dados/contrato e definição da medição; essa parte do CT-002 não foi aprovada. UI não executada.
+
+## Correções e reteste — 30/11/2026
+
+Branch `fix/api-hu-020`, criada da develop `dbcfbfc77`; código retestado `250ad65f8940fd9d86b36f016cc929524c48fa60`. Ambiente novo `atu-qa-hu020-fix`, HTTP real na porta 8220, banco PostgreSQL isolado `hu020fix_qa`, MinIO/segredos próprios e migration `89_rodizio_ativo_unico`. Foram **223 chamadas HTTP reais**, com snapshots em novas conexões das seis tabelas, sem mocks ou `create_all` no lugar da integração.
+
+| Issue | Correção | Reteste |
+| --- | --- | --- |
+| [#566](https://github.com/GOUOCE/GOUCE-app/issues/566) | Cálculo compartilhado por turno respeita o ônibus enviado na semana inicial e rotaciona a partir desse vínculo | Seleção trocada e permutação de três ônibus na prévia e distribuição diária passaram |
+| [#567](https://github.com/GOUOCE/GOUCE-app/issues/567) | Previsão usa o maior volume diário de reservas ativas de qualquer dia da semana, por rota/turno; carrega o intervalo uma vez | Seis reservas só na terça geraram demanda/alerta; 3 na segunda + 4 na terça resultaram em pico 4, sem somar dias; volta/semanas separadas |
+| [#568](https://github.com/GOUOCE/GOUCE-app/issues/568) | Erro de demanda sem rota convertido em RodizioError/422, preservando a mensagem útil | Reserva órfã em segunda e em outro dia recusada sem 500 ou gravação; rota restaurada |
+| [#569](https://github.com/GOUOCE/GOUCE-app/issues/569) | Lock transacional PostgreSQL serializa a substituição, índice único parcial impede dois ativos e resposta descreve a própria confirmação | Dez rodadas HTTP sobrepostas: 20 respostas 200, um ativo por rodada; teste PostgreSQL verificou resposta própria e rollback por falha real de FK |
+| [#570](https://github.com/GOUOCE/GOUCE-app/issues/570) | Sugestão, aviso e validação manual usam o mesmo ônibus calculado para a semana | Própria prévia da semana 2 aceita com 201, sem falso alerta; dia seguinte preservou rotação |
+
+As cinco correções estão retestadas, aguardando revisão/integração do PR. A suíte completa tem **8 passaram e 3 parciais**: 002 por quilometragem não verificável, 003 por política de data passada e 010 por permitir ônibus arbitrário fora do rodízio. Essas partes não pertencem aos defeitos corrigidos e não receberam aprovação integral. O contrato adotado mantém a configuração enviada na semana inicial, com avanço do ciclo nas seguintes; o pico diário é uma estimativa da demanda conhecida, sem alegar previsão histórica ou balanceamento por quilometragem.
+
+Prévia de 1 semana: **19,01 ms**; de 52 semanas: **22,14 ms** no ambiente local, sem representar teste de carga. Na concorrência, a primeira rodada começou sem configuração ativa e as demais com uma vigente. Reenvios sequenciais mantiveram um ativo; todas as recusas preservaram dados. Ao fim, PC-05 deixou o banco sem rodízio ativo, frota/rotas restauradas e reservas extras canceladas.
+
+### Regressão automatizada e migration
+
+Passaram **37 testes** de cálculo/distribuição/escala e **6 integrações PostgreSQL**. Para repetir a primeira parte, no ambiente com as dependências do backend e suas variáveis configuradas, executar a partir de `backend/`:
+
+```bash
+python -m unittest tests.test_rodizio_semanal tests.test_alocacao_service tests.test_distribuicao_hu016 tests.test_alocacao_hu017
+```
+
+Para a segunda parte, definir `HU020_INTEGRATION_DATABASE_URL` exclusivamente para o banco PostgreSQL `hu020_integration`, aplicar as migrations até `89_rodizio_ativo_unico` nesse banco e executar:
+
+```bash
+python -m unittest tests.test_rodizio_postgres_integration -v
+```
+
+O módulo recusa outro nome/tipo de banco e não cria schema por `create_all`. Cobre pico diário, turnos/semanas separados, permutação arbitrária, integração com a distribuição, reserva sem rota, índice único, falha real de FK/rollback e concorrência com a própria resposta. Os testes unitários complementam o reteste HTTP; não o substituem.
+
+Migration testada também em banco separado `hu020_migration_check`: na revisão 88, duas configurações ativas e uma inativa com itens reais; ao migrar para 89, permaneceu ativa a de maior id, preservando todos os três cabeçalhos e seus três itens. Downgrade para 88 e novo upgrade para 89 passaram. A migration bloqueia escritas durante a reconciliação e criação do índice; não exclui configurações ou itens históricos.
+
+As falhas originais continuam com JSON somente nas issues. Como o reteste não reproduziu novas falhas, nenhum novo JSON de evidência foi publicado. Não há pasta de execução/evidência no repositório; scripts, estado e credenciais temporários ficaram fora do Git. UI não executada.
