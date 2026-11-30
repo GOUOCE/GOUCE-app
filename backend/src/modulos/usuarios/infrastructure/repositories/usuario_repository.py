@@ -652,6 +652,14 @@ class SQLAlchemyUsuarioRepository:
             self.session.rollback()
             raise
 
+    def buscar_bairro_ativo(self, bairro_id: int) -> BairroORM | None:
+        """Devolve o bairro se ele existe e está ativo (usado ao trocar o bairro do aluno)."""
+        return (
+            self.session.query(BairroORM)
+            .filter(BairroORM.bairro_id == bairro_id, BairroORM.ativo.is_(True))
+            .first()
+        )
+
     def atualizar_dados_parciais(self, user_id: int, telefone: str | None = None, bairro_id: int | str | None = None):
         try:
             usuario, aluno = self.buscar_com_detalhes_por_id(user_id)

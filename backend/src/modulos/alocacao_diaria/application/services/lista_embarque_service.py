@@ -225,6 +225,48 @@ class ListaEmbarqueService:
     # Lista de embarque — consulta principal (CA-01 … CA-06)
     # ------------------------------------------------------------------
 
+    def _alunos_agendados_sem_distribuicao(
+        self,
+        rota: RotaPrincipalORM,
+        target: date,
+        turno: Optional[str] = None,
+        faculdade_id: Optional[int] = None,
+    ) -> int:
+        """Alunos com agendamento ativo para a rota no dia, ainda sem distribuição confirmada.
+
+        Usado só quando a rota não tem nenhum aluno alocado: separa "ninguém agendou" de
+        "há alunos agendados aguardando a confirmação da distribuição" (issue #559).
+        """
+        ies_ida = {f.id_faculdade for f in (rota.faculdades_ida or [])}
+        ies_volta = {f.id_faculdade for f in (rota.faculdades_volta or [])}
+        if faculdade_id is not None:
+            ies_ida &= {faculdade_id}
+            ies_volta &= {faculdade_id}
+
+        condicoes = []
+        if turno in (None, "ida") and ies_ida:
+            condicoes.append(
+                (AgendamentoORM.usa_ida.is_(True)) & (AgendamentoORM.ies_destino_id.in_(ies_ida))
+            )
+        if turno in (None, "volta") and ies_volta:
+            condicoes.append(
+                (AgendamentoORM.usa_volta.is_(True)) & (AgendamentoORM.ies_origem_id.in_(ies_volta))
+            )
+        if not condicoes:
+            return 0
+
+        agendados = (
+            self.session.query(AgendamentoORM.aluno_id)
+            .filter(
+                AgendamentoORM.data == target,
+                AgendamentoORM.status == "ATIVO",
+                or_(*condicoes),
+            )
+            .distinct()
+            .count()
+        )
+        return agendados
+
     def listar(
         self,
         target: date,
@@ -451,11 +493,7 @@ class ListaEmbarqueService:
             "mensagem": (
                 None
                 if total > 0
-                else (
-                    "Não há registros de viagens ou agendamentos para a data selecionada."
-                    if not alocacoes
-                    else "Essa rota não possui nenhum aluno alocado para este dia."
-                )
+                else self._mensagem_sem_alunos(rota, target, turno, faculdade_id, bool(alocacoes))
             ),
             "ultima_sincronizacao": agora.isoformat(),
             "indicador_sincronizacao": "Atualizado agora",
@@ -465,6 +503,25 @@ class ListaEmbarqueService:
             "total_pendentes": total - total_presentes - total_faltas,
             "somente_leitura": target != date.today(),
         }
+
+    def _mensagem_sem_alunos(
+        self,
+        rota: RotaPrincipalORM,
+        target: date,
+        turno: Optional[str],
+        faculdade_id: Optional[int],
+        possui_alocacoes: bool,
+    ) -> str:
+        if possui_alocacoes:
+            return "Essa rota não possui nenhum aluno alocado para este dia."
+        agendados = self._alunos_agendados_sem_distribuicao(rota, target, turno, faculdade_id)
+        if agendados > 0:
+            return (
+                "Há 1 aluno agendado para esta rota, mas a distribuição do dia ainda não foi confirmada."
+                if agendados == 1
+                else f"Há {agendados} alunos agendados para esta rota, mas a distribuição do dia ainda não foi confirmada."
+            )
+        return "Não há registros de viagens ou agendamentos para a data selecionada."
 
     def registrar_presenca(
         self,

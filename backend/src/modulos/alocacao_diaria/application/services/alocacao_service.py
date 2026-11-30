@@ -443,10 +443,11 @@ class AlocacaoService:
             prefix = getattr(rota, "nome", f"Rota {rota.id}")
             bus_id = self._normalizar_placa(allocation.get("onibus_id") or "")
             turno = allocation.get("turno", "ida")
-            allocation["onibus_id"] = bus_id
             bus = buses.get(bus_id)
             if bus is None:
                 raise DistribuicaoError(f"{prefix}: ônibus {bus_id} inexistente ou inativo.")
+            # Grava a chave real do ônibus (issue #558): placas antigas podem ter hífen no banco.
+            allocation["onibus_id"] = bus.placa_onibus
             if permitir_realocacao:
                 onibus_da_semana = self._onibus_do_rodizio_na_semana(
                     target,
