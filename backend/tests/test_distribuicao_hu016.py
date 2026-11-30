@@ -320,7 +320,7 @@ class RodizioHu020Test(unittest.TestCase):
             itens=[RodizioItemDTO(rota_id=1, onibus_id="LSN-4I49", turno="ida")],
         )
 
-        with patch.object(AlocacaoService, "_demanda", return_value={}):
+        with patch.object(AlocacaoService, "_demanda_no_periodo", return_value={}):
             resultado = service.preview(payload)
 
         self.assertEqual(resultado["semanas"], 4)
