@@ -73,7 +73,7 @@ O PO não respondeu a tempo; seguimos as sugestões ⭐ da issue #537 e elas já
 **Sem implementação:**
 
 - **HU-021:** o back da presença está na `develop` (PR #553: `PATCH /alocacao-diaria/lista-embarque/frequencia`, `status_presenca`, `total_presentes`, `total_faltas`, `total_pendentes` e `somente_leitura` na lista de embarque) e o front está no PR #554 (`feature/hu-021-registro-embarque-frequencia`), ainda aberto. A presença é gravada por reserva (agendamento), não por trecho; o BDD descreve a presença por aluno e por viagem.
-- **HU-022:** não há API, tela nem menu "Relatórios".
+- **HU-022:** a API dos relatórios está na `develop` (PR #560: `GET /relatorios/transporte-universitario` e `/exportacao`, em PDF e planilha .xlsx) e o front está no PR #540 (`feature/front-hu022`), ainda aberto. A API aceita também o tipo `geral` e o parâmetro `bairroId`, que não constam nos requisitos.
 
 **Ponto ainda em aberto:**
 
