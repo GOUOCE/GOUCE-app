@@ -21,7 +21,6 @@ bdd/features/epico-05/
 | ------------------- | ----------------------------------------------------------------------------------------------- |
 | `@conectividade`    | Cenário que depende de queda de conexão (padrão do épico 04)                                    |
 | `@desempenho`       | Cenário de tempo de resposta (RNF-001)                                                          |
-| `@adiada`           | HU adiada por decisão do PO (HU-020); os cenários ficam como especificação para quando for implementada |
 
 ## Histórias de Usuário
 
@@ -33,9 +32,9 @@ bdd/features/epico-05/
 - Ajuste: o administrador pode trocar o ônibus e o motorista sugeridos antes de confirmar
 - Realocação: os excedentes podem ser realocados manualmente para outro ônibus com vaga e o aluno passa a ver o aviso de realocação (HU-019)
 - Bloqueios: ônibus no mesmo turno do dia em duas rotas (RN-003), capacidade excedida e recursos inativos são recusados com a mensagem do backend; o mesmo ônibus pode atender a ida e a volta
-- Alerta de rodízio (AC-15): adiado junto com a HU-020
-- Organizado em blocos `Regra:` (demanda e prévia, confirmação, realocação, conflitos e capacidade, acesso restrito)
-- Cenários: 1 demanda + 1 sentados e em pé + 1 excedentes + 1 realocação para outro ônibus + 1 em pé sem outro ônibus + 1 faculdade sem demanda + 1 prévia sem gravação + 1 dia sem demanda + 1 sem motoristas + 1 confirmação + 1 confirmação (API) + 1 excedentes na confirmação + 1 excedentes na confirmação (API) + 1 troca de ônibus e motorista + 1 nova confirmação + 1 realocação manual + 1 distribuição manual (API) + 1 capacidade excedida + 1 ônibus em duas rotas + 1 mesmo ônibus na ida e na volta + 1 recursos inativos + 1 alunos inválidos + 1 distribuição inválida não altera a anterior + 3 acesso restrito (menu, API e sem token)
+- Alerta de rodízio (AC-15): ao vincular manualmente um ônibus diferente do previsto no rodízio da semana (HU-020), o sistema exibe um alerta e a troca vale só para o dia
+- Organizado em blocos `Regra:` (demanda e prévia, confirmação, realocação, alerta de rodízio, conflitos e capacidade, acesso restrito)
+- Cenários: 1 demanda + 1 sentados e em pé + 1 excedentes + 1 realocação para outro ônibus + 1 em pé sem outro ônibus + 1 faculdade sem demanda + 1 prévia sem gravação + 1 dia sem demanda + 1 sem motoristas + 1 confirmação + 1 confirmação (API) + 1 excedentes na confirmação + 1 excedentes na confirmação (API) + 1 troca de ônibus e motorista + 1 nova confirmação + 1 realocação manual + 1 distribuição manual (API) + 1 alerta de rodízio (AC-15) + 1 capacidade excedida + 1 ônibus em duas rotas + 1 mesmo ônibus na ida e na volta + 1 recursos inativos + 1 alunos inválidos + 1 distribuição inválida não altera a anterior + 3 acesso restrito (menu, API e sem token)
 
 **HU-017: Alocação de Motoristas às Rotas**
 
@@ -70,19 +69,20 @@ bdd/features/epico-05/
 - Alertas e bloqueios: capacidade insuficiente para a demanda prevista (FA-001), ônibus inativo fora da seleção (FA-002) e mesmo ônibus em duas rotas (RN-003)
 - Influência: depois de confirmado, o rodízio orienta a distribuição diária da HU-016
 - Organizado em blocos `Regra:` (configuração e confirmação, alertas e bloqueios, acesso restrito)
-- Cenários: 1 cartão oculto + 1 rotas e ônibus + 1 configuração + 1 prévia sem gravação + 1 influência na alocação + 1 capacidade + 1 ônibus inativo + 1 ônibus em duas rotas + 2 acesso restrito (menu e API)
-- **Adiada por decisão do PO (#465):** não há API nem tela do rodízio, o cartão "Rodízio de frota" deve ficar oculto no painel logístico e a HU-016 segue sem o alerta de rodízio; os cenários seguem apenas os requisitos.
+- Cenários: 1 cartão visível + 1 rotas e ônibus + 1 configuração + 1 prévia sem gravação + 1 influência na alocação + 1 capacidade + 1 ônibus inativo + 1 ônibus em duas rotas + 2 acesso restrito (menu e API)
+- **Quilometragem:** por decisão do PO, o rodízio deve considerar a quilometragem percorrida pelos ônibus (RF-023 e história de usuário); a implementação atual faz só uma rotação circular dos ônibus escolhidos e não usa quilometragem.
+- **Implementação:** back na `develop` (PR #541) e front no PR #535 (`feature/front-hu020`). O alerta de rodízio da HU-016 (AC-15) volta a valer.
 
 ## Resumo de Cobertura
 
 | HU     | Cenários | Esquemas | Execuções |
 | ------ | -------- | -------- | --------- |
-| HU-016 | 26       | 6        | 36        |
+| HU-016 | 27       | 6        | 37        |
 | HU-017 | 12       | 3        | 15        |
 | HU-018 | 21       | 4        | 26        |
 | HU-019 | 15       | 3        | 18        |
 | HU-020 | 10       | 2        | 12        |
-| Total  | 84       | 18       | 107       |
+| Total  | 85       | 18       | 108       |
 
 - Todos os critérios de aceite e fluxos alternativos de `docs/requisitos.md` (seção 7.6) têm ao menos um cenário.
 - Cenários de API, persistência, integridade (RNF-012), auditoria e acesso por perfil estão marcados com `@teste_api @nao_automatizavel_via_appium`.
@@ -101,7 +101,7 @@ Os cenários seguem os requisitos. As decisões do PO na [issue #465](https://gi
 - Mensagem do conflito de motorista: "Este motorista já está escalado para outra rota neste horário", na tela e na API.
 - O administrador pode trocar o ônibus e o motorista sugeridos antes de confirmar (HU-016, AC-02).
 - Auditoria: a confirmação da escala é registrada no log (HU-017, AC-07).
-- HU-020 adiada: cartão oculto no painel e HU-016 sem o alerta de rodízio (AC-15).
+- HU-020: o rodízio deve considerar a quilometragem percorrida pelos ônibus; o cartão "Rodízio de Frota" aparece no painel e o alerta de rodízio da HU-016 (AC-15) volta a valer.
 
 **Pendentes na implementação:**
 
@@ -113,6 +113,6 @@ Os cenários seguem os requisitos. As decisões do PO na [issue #465](https://gi
 - **Auditoria da escala (HU-017, AC-07):** a confirmação ainda não grava log de auditoria.
 - **Mensagem de sucesso da escala (HU-017, AC-07):** "Escala de motoristas confirmada com sucesso" existe só na tela do PR #457; a API responde "Distribuição realizada com sucesso".
 - **Lista de motoristas (HU-017, AC-02):** a tela mostra todos os motoristas ativos, sem filtrar pelo turno.
-- **Cartão do rodízio (HU-020):** o cartão "Rodízio de frota" do painel ainda aponta para `/logistica/rodizio`, rota que não existe; deve ficar oculto.
+- **Rodízio (HU-020):** o back está na `develop` e o front no PR #535; a prévia ignora o ônibus escolhido (a semana 1 sai trocada), não usa quilometragem e a confirmação manual da HU-016 bloqueia com 409 o ônibus fora do rodízio, em vez de só alertar (AC-15).
 
 **HU-018 e HU-019:** sem divergências relevantes; o perfil `supervisor` aceito pela API é apenas um apelido de compatibilidade do representante.

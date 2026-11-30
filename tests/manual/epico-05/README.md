@@ -1,6 +1,6 @@
 # Testes manuais — Épico 05 — Alocação e Distribuição Logística
 
-Suítes essenciais da **HU-016 — Distribuição de Alunos nos Ônibus**, **HU-017 — Alocação de Motoristas às Rotas**, **HU-018 — Visualização da Lista de Embarque** e **HU-019 — Consulta de Alocação Diária**: **76 casos, sendo 39 de API e 37 de UI**. A **HU-020 — Rodízio Semanal** foi adiada pelo PO na [issue #465](https://github.com/GOUOCE/GOUCE-app/issues/465) e não tem suíte nesta entrega. As execuções de API incorporadas nesta base registram **HU-016: 6 passaram e 5 falharam**; **HU-017: 5 passaram, 4 falharam e 1 parcial**; **HU-018: 5 passaram e 4 falharam**; **HU-019: 6 passaram, 2 falharam e 1 parcial**. Total: **22 passaram, 15 falharam, 2 parciais e 37 sem resultado incorporado nesta base**. Execuções em outras branches mantêm seu histórico separado.
+Suítes essenciais da **HU-016 — Distribuição de Alunos nos Ônibus**, **HU-017 — Alocação de Motoristas às Rotas**, **HU-018 — Visualização da Lista de Embarque**, **HU-019 — Consulta de Alocação Diária** e **HU-020 — Rotatividade Inteligente / Rodízio Semanal**: **97 casos, sendo 50 de API e 47 de UI**. A HU-020 chegou a ser adiada pelo PO na [issue #465](https://github.com/GOUOCE/GOUCE-app/issues/465), mas foi implementada (back na `develop`, PR #541; front no PR #535, branch `feature/front-hu020`) e os requisitos e o BDD já a tratam como ativa; a suíte da HU-020 está toda pendente. As execuções de API incorporadas nesta base registram **HU-016: 6 passaram e 5 falharam**; **HU-017: 5 passaram, 4 falharam e 1 parcial**; **HU-018: 5 passaram e 4 falharam**; **HU-019: 6 passaram, 2 falharam e 1 parcial**. Total: **22 passaram, 15 falharam, 2 parciais e 58 sem resultado incorporado nesta base** (37 de UI das HU-016 a 019 e os 21 casos da HU-020). Execuções em outras branches mantêm seu histórico separado.
 
 ## Índice das suítes
 
@@ -10,7 +10,8 @@ Suítes essenciais da **HU-016 — Distribuição de Alunos nos Ônibus**, **HU-
 | HU-017 | Alocação de Motoristas às Rotas | [10 casos: 5 passaram, 4 falharam, 1 parcial](HU-017/api/API-HU-017.md) | [9 casos pendentes](HU-017/ui/UI-HU-017.md) |
 | HU-018 | Visualização da Lista de Embarque | [9 casos: 5 passaram, 4 falharam](HU-018/api/API-HU-018.md) | [10 casos pendentes](HU-018/ui/UI-HU-018.md) |
 | HU-019 | Consulta de Alocação Diária | [9 casos: 6 passaram, 2 falharam, 1 parcial](HU-019/api/API-HU-019.md) | [9 casos pendentes](HU-019/ui/UI-HU-019.md) |
-| **Total** | **4 HUs** | **39** | **37** |
+| HU-020 | Rotatividade Inteligente / Rodízio Semanal | [11 casos pendentes](HU-020/api/API-HU-020.md) | [10 casos pendentes](HU-020/ui/UI-HU-020.md) |
+| **Total** | **5 HUs** | **50** | **47** |
 
 Cada HU tem um [guia de execução da API](HU-016/api/README.md) (`api/README.md`) com a base analisada, a preparação da massa, as conferências e os **riscos mapeados no código**.
 
@@ -18,9 +19,9 @@ Cada HU tem um [guia de execução da API](HU-016/api/README.md) (`api/README.md
 
 - **API:** execução pela LLM, com revisão de Cauan Ricardo; chamadas HTTP contra API e banco reais em ambiente isolado.
 - **UI:** execução manual por Cauan Ricardo no celular ou na web; a LLM prepara a massa e confere API e banco depois de cada caso. A LLM não conduz a UI.
-- Estrutura: `epico-05/HU-016/`, `HU-017/`, `HU-018/` e `HU-019/`, cada uma com `api/` e `ui/`. Defeitos reproduzidos serão registrados em `api/issues/` ou `ui/issues/` na execução.
+- Estrutura: `epico-05/HU-016/`, `HU-017/`, `HU-018/`, `HU-019/` e `HU-020/`, cada uma com `api/` e `ui/`. Defeitos reproduzidos serão registrados em `api/issues/` ou `ui/issues/` na execução.
 - Tipos: funcional positivo e negativo, integração com persistência, autorização, integridade e desempenho básico (RNF-001), sem substituir teste de carga.
-- IDs: `CT-HU016-API-001` a `011`, `CT-HU016-UI-001` a `009`, `CT-HU017-API-001` a `010`, `CT-HU017-UI-001` a `009`, `CT-HU018-API-001` a `009`, `CT-HU018-UI-001` a `010`, `CT-HU019-API-001` a `009` e `CT-HU019-UI-001` a `009`. Cada caso contém dados, passos, esperado e espaço para o resultado obtido.
+- IDs: `CT-HU016-API-001` a `011`, `CT-HU016-UI-001` a `009`, `CT-HU017-API-001` a `010`, `CT-HU017-UI-001` a `009`, `CT-HU018-API-001` a `009`, `CT-HU018-UI-001` a `010`, `CT-HU019-API-001` a `009`, `CT-HU019-UI-001` a `009`, `CT-HU020-API-001` a `011` e `CT-HU020-UI-001` a `010`. Cada caso contém dados, passos, esperado e espaço para o resultado obtido.
 - Cada HU tem a sua branch de planejamento (`test/planejamento-api-ui-hu-016` a `-019`), com entrega para `develop`. Depois da revisão e da integração, criar a branch própria de execução; não registrar aprovação de caso por leitura do código.
 
 ## Técnicas e cobertura essencial
@@ -41,7 +42,7 @@ Matriz essencial: a distribuição nunca ultrapassa assentos + em pé; excedente
 1. [Requisitos, seção 7.6](../../../docs/requisitos.md), já com as decisões do PO na [issue #465](https://github.com/GOUOCE/GOUCE-app/issues/465) (alunos em pé, excedentes, conflito por turno, mensagem do conflito de motorista, troca de ônibus e motorista, rodízio adiado e auditoria da escala).
 2. [BDD do épico 05](../../../bdd/features/epico-05/README.md), com 84 cenários; as divergências com a implementação estão em “Divergências encontradas entre requisitos e implementação”.
 3. Backend: `develop` **`1eb2818d`**, módulo `backend/src/modulos/alocacao_diaria/` (rotas, `alocacao_service.py`, `distribuicao.py`, `lista_embarque_service.py` e `minha_viagem_service.py`), migrations até `82_updated_at_faculdade_ponto`.
-4. Front: `develop` para a lista de embarque (HU-018) e a consulta do aluno (HU-019); **HU-016 e HU-017 dependem do [PR #457](https://github.com/GOUOCE/GOUCE-app/pull/457)** (`feature/front-hu16e17`, commit `80830b4d`), que ainda não está na `develop`.
+4. Front: `develop` para a lista de embarque (HU-018) e a consulta do aluno (HU-019); **HU-020 depende da branch `feature/front-hu020`** (`b7e7df6c`), ainda fora da `develop`; **HU-016 e HU-017 dependem do [PR #457](https://github.com/GOUOCE/GOUCE-app/pull/457)** (`feature/front-hu16e17`, commit `80830b4d`), que ainda não está na `develop`.
 5. [Padrão de contribuição](../../../docs/CONTRIBUTING.md) e [suítes do épico 04](../epico-04/README.md).
 
 Leitura realizada em **16/11/2026**. O PR #457 está aberto e pode mudar: registrar o SHA efetivamente testado na execução.
@@ -57,6 +58,9 @@ Os riscos de cada HU estão detalhados no guia `api/README.md` da HU. Resumo do 
 | Realocar excedente para ônibus de outra rota parece impossível pela API (e, por consequência, o aviso de realocação da HU-019) | HU-016, HU-019 | HU-016 API-008; HU-019 API-005 |
 | Lista de alocações vazia no modo manual apaga a distribuição do dia | HU-016 | API-010 |
 | A tela reexibe a distribuição confirmada a partir de memória do app | HU-016, HU-017 | HU-016 UI-004; HU-017 UI-003 |
+| A prévia do rodízio ignora o ônibus escolhido e a semana 1 sai trocada; o alerta e a confirmação manual comparam com o ônibus configurado, sem a rotação das semanas | HU-020 | API-002, API-009, API-010; UI-004, UI-009 |
+| A demanda da prévia do rodízio considera só a segunda-feira de cada semana | HU-020 | API-004; UI-006 |
+| A confirmação manual bloqueia com 409 o ônibus fora do rodízio, em vez do alerta do AC-15; duas confirmações simultâneas podem deixar dois rodízios ativos | HU-020 | API-010, API-008 |
 | **Reproduzido:** mensagem de sucesso [#489](https://github.com/GOUOCE/GOUCE-app/issues/489), mensagem de conflito [#490](https://github.com/GOUOCE/GOUCE-app/issues/490) e auditoria ausente [#491](https://github.com/GOUOCE/GOUCE-app/issues/491) | HU-017 | API-001/004/007 falharam |
 | **Parcial:** roteiro pede id no texto, mas a API responde exatamente como o BDD — revalidação/rollback corretos; sem bug de backend atribuído | HU-017 | API-006 parcial |
 | **Reproduzido:** inativação de motorista com escala futura é aceita — [#492](https://github.com/GOUOCE/GOUCE-app/issues/492) | HU-017 | API-008 falhou |
@@ -72,7 +76,7 @@ Os riscos de cada HU estão detalhados no guia `api/README.md` da HU. Resumo do 
 
 ## Dependências e critérios de bloqueio
 
-- **HU-016 e HU-017 (UI):** exigem o build do PR #457; na `develop`, o painel logístico aponta para telas que só existem nesse PR e ainda mostra o cartão do rodízio (HU-020 adiada).
+- **HU-016 e HU-017 (UI):** exigem o build do PR #457; na `develop`, o painel logístico aponta para telas que só existem nesse PR e o cartão do rodízio depende do PR #535 (HU-020).
 - **Massa:** toda a massa de alocação parte de reservas da HU-013 e de cadastros administrativos de rotas, frota e motoristas; a LLM prepara pela API e registra ids, datas, donos e trechos.
 - **Ordem sugerida de execução:** HU-016 (cria a distribuição) → HU-017 (escala) → HU-018 (lista) → HU-019 (consulta do aluno).
 - **Realocação:** depende de a distribuição permitir ônibus de outra rota; se não permitir, a HU-019 só pode ser exercitada por fixture documentada no banco isolado, sem aprovar o fluxo completo.
