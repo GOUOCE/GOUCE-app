@@ -4,8 +4,9 @@ from src.shared.validators.telefone_validator import TelefoneValidator
 
 
 class AtualizarAlunoValidationError(ValueError):
-    def __init__(self, field: str, message: str):
+    def __init__(self, field: str, message: str, status_code: int = 400):
         self.field = field
+        self.status_code = status_code
         super().__init__(message)
 
 
@@ -29,19 +30,9 @@ class AtualizarAlunoUseCase:
                     "Telefone celular inválido. Informe um número celular válido com DDD (ex: 11987654321)",
                 )
 
-        if dto.bairro_id is not None:
-            if isinstance(dto.bairro_id, str) and not dto.bairro_id.strip():
-                raise AtualizarAlunoValidationError(
-                    "bairro_id",
-                    "Bairro inválido. Informe um bairro não vazio.",
-                )
-
         bairro_id_val = None
         if dto.bairro_id is not None:
-            try:
-                bairro_id_val = int(dto.bairro_id)
-            except (ValueError, TypeError):
-                bairro_id_val = dto.bairro_id
+            bairro_id_val = self._validar_bairro(dto.bairro_id)
 
         usuario, aluno = self.repository.atualizar_dados_parciais(
             user_id=user_id,
@@ -56,3 +47,19 @@ class AtualizarAlunoUseCase:
             telefone=usuario.telefone,
             bairro_id=aluno.bairro_id if aluno else None
         )
+
+    def _validar_bairro(self, valor) -> int:
+        """O bairro é o id numérico de um bairro ativo; qualquer outro valor é recusado (issue #556)."""
+        mensagem = "Bairro inválido. Selecione um bairro ativo da lista."
+        if isinstance(valor, bool):
+            raise AtualizarAlunoValidationError("bairro_id", mensagem, status_code=422)
+        if isinstance(valor, str):
+            texto = valor.strip()
+            if not texto.isascii() or not texto.isdigit():
+                raise AtualizarAlunoValidationError("bairro_id", mensagem, status_code=422)
+            valor = int(texto)
+        if not isinstance(valor, int) or valor <= 0:
+            raise AtualizarAlunoValidationError("bairro_id", mensagem, status_code=422)
+        if not self.repository.buscar_bairro_ativo(valor):
+            raise AtualizarAlunoValidationError("bairro_id", mensagem, status_code=422)
+        return valor

@@ -1637,7 +1637,7 @@ Como administrador, quero distribuir os alunos agendados entre os ônibus dispon
 12. Administrador consegue revisar uma prévia da distribuição antes de confirmar (sem persistir no banco ainda).
 13. Ao confirmar a distribuição, o sistema salva a alocação de todos os alunos aos veículos e exibe mensagem de sucesso ("Distribuição realizada com sucesso"), atualizando o status logístico do dia. Se houver alunos excedentes, a confirmação é permitida, mas o sistema exibe um aviso com a lista desses alunos, que aparecem como "Aguardando alocação do veículo" para o aluno (HU-019) até serem realocados.
 14. Um mesmo ônibus não pode ser alocado para mais de uma rota no mesmo dia e turno (ida ou volta), considerando que cada rota tem uma saída e um retorno por dia (RN-003); o mesmo ônibus pode atender a ida e a volta.
-15. (Adiado junto com a HU-020, por decisão do PO.) Quando o administrador vincular manualmente um ônibus diferente daquele que estava previsto pelo rodízio de frotas (HU-020) para a rota, o sistema deve exibir um alerta visual informando: _'Caso o ônibus mude de rota mesmo sendo associado à outra no rodízio de frotas, ele será alterado apenas para esse dia em específico e voltará para a rota designada no rodízio no dia seguinte’._
+15. Quando o administrador vincular manualmente um ônibus diferente daquele que estava previsto pelo rodízio de frotas (HU-020) para a rota, o sistema deve exibir um alerta visual informando: _'Caso o ônibus mude de rota mesmo sendo associado à outra no rodízio de frotas, ele será alterado apenas para esse dia em específico e voltará para a rota designada no rodízio no dia seguinte’._
 16. Na distribuição diária de uma rota que atende múltiplas faculdades, caso não haja nenhum aluno agendado para embarcar em uma das faculdades no turno de volta (ou desembarcar na ida), o sistema deve permitir a alocação normalmente, desconsiderando a parada na instituição sem demanda para aquela viagem específica.  
     **Fluxo Principal:**
 17. O administrador acessa a tela de "Alocação Diária" ou "Distribuição Logística" no painel.
@@ -1829,11 +1829,9 @@ Como aluno com agendamento confirmado, quero consultar em qual ônibus fui aloca
 
 | ID     | Épico  | Prioridade | Complexidade | Story Points | Sprint | Status |
 | :----- | :----- | :--------- | :----------- | :----------- | :----- | :----- |
-| HU-020 | EP-005 |            |              |              |        | Adiada |
+| HU-020 | EP-005 |            |              |              |        |        |
 
 Fonte: Elaborado pelo Clidenor(2026).
-
-**Observação:** implementação adiada por decisão do PO na issue #465; enquanto isso, o cartão "Rodízio de frota" fica oculto no painel logístico e a HU-016 segue sem o alerta de rodízio (AC-15).
 
 **História de Usuário:**  
 Como administrador, quero configurar e aplicar um rodízio semanal dos ônibus entre as diferentes rotas cadastradas, para equilibrar a quilometragem percorrida e o desgaste mecânico da frota, garantindo uma vida útil mais homogênea para os veículos.  

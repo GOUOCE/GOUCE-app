@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, text
+from sqlalchemy import Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 
 from src.shared.infrastructure.db import Base
@@ -10,6 +10,10 @@ class RodizioFrotaORM(Base):
     __tablename__ = "rodizio_frota"
     __table_args__ = (
         CheckConstraint("semanas >= 1 AND semanas <= 52", name="ck_rodizio_frota_semanas"),
+        Index(
+            "uq_rodizio_frota_ativo", "ativo", unique=True,
+            postgresql_where=text("ativo"), sqlite_where=text("ativo"),
+        ),
     )
 
     id = Column(Integer, primary_key=True, autoincrement=True)

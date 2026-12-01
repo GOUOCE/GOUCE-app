@@ -41,7 +41,8 @@ class FakeEditRepository:
             status_cadastro="ativado",
             faculdade_id=1,
             faculdade_rel=SimpleNamespace(nome_faculdade="faculdade-1", campus_faculdade="Campus Central"),
-            bairro_id="Centro",
+            bairro_id=1,
+            bairro_rel=SimpleNamespace(nome="Centro"),
             curso="Direito",
             semestre_atual=3,
             periodo_ingresso="2024.1",
@@ -90,6 +91,10 @@ class FakeEditRepository:
             self.aluno.bairro_id = bairro_id
         self.commit_count += 1
         return self.usuario, self.aluno
+
+    def buscar_bairro_ativo(self, bairro_id):
+        self._raise_internal_error()
+        return SimpleNamespace(bairro_id=bairro_id) if bairro_id in {1, 2} else None
 
     def buscar_por_email(self, email):
         self._raise_internal_error()
@@ -329,30 +334,63 @@ class EdicaoPerfilValidacoesTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.repository.commit_count, 0)
 
     async def test_patch_somente_bairro_preserva_atualizacao_parcial(self):
-        status, body = await self.asgi_request("/usuarios/me", {"bairro_id": "Aldeota"})
+        status, body = await self.asgi_request("/usuarios/me", {"bairro_id": 2})
 
         self.assertEqual(status, 200)
-        self.assertEqual(body["bairro_id"], "Aldeota")
+        self.assertEqual(body["bairro_id"], 2)
         self.assertEqual(body["telefone"], "85999990000")
         self.assertEqual(self.repository.update_calls[0]["user_id"], 1)
         self.assertEqual(self.repository.update_calls[0]["telefone"], None)
-        self.assertEqual(self.repository.update_calls[0]["bairro_id"], "Aldeota")
+        self.assertEqual(self.repository.update_calls[0]["bairro_id"], 2)
 
-    async def test_bairro_vazio_e_rejeitado_antes_da_persistencia(self):
-        status, body = await self.asgi_request("/usuarios/me", {"bairro_id": "   "})
+    async def test_patch_bairro_como_texto_numerico_grava_o_id_inteiro(self):
+        # Issue #556: "2" vira o inteiro 2, e a resposta devolve o id como número.
+        status, body = await self.asgi_request("/usuarios/me", {"bairro_id": "2"})
 
-        self.assertEqual(status, 400)
-        self.assert_error_response(self, body, "VALIDATION_ERROR")
-        self.assertEqual(body["error"]["details"][0]["field"], "bairro_id")
-        self.assertEqual(self.repository.update_calls, [])
-        self.assertEqual(self.repository.commit_count, 0)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["bairro_id"], 2)
+        self.assertEqual(self.repository.update_calls[0]["bairro_id"], 2)
+
+    async def test_bairro_invalido_e_rejeitado_com_422_antes_da_persistencia(self):
+        # Issue #556: texto não numérico, vazio e id inexistente não gravam nada.
+        for valor in ("Croatá", "   ", "99999", 99999, 0, -3, True, 1.5, [2]):
+            with self.subTest(bairro_id=valor):
+                self.repository.update_calls.clear()
+                status, body = await self.asgi_request("/usuarios/me", {"bairro_id": valor})
+
+                self.assertEqual(status, 422)
+                self.assert_error_response(self, body, "VALIDATION_ERROR")
+                self.assertEqual(body["error"]["details"][0]["field"], "bairro_id")
+                self.assertEqual(
+                    body["error"]["details"][0]["message"],
+                    "Bairro inválido. Selecione um bairro ativo da lista.",
+                )
+                self.assertEqual(self.repository.update_calls, [])
+                self.assertEqual(self.repository.commit_count, 0)
+
+    async def test_get_me_devolve_o_id_do_bairro(self):
+        # Issue #556: o front precisa do id numérico para preencher o seletor.
+        status, body = await self.asgi_request("/usuarios/me", method="GET")
+
+        self.assertEqual(status, 200)
+        self.assertEqual(body["bairro_id"], 1)
+
+    async def test_get_me_aceita_genero_legado_gravado_como_masculino_ou_feminino(self):
+        # Issue #555: dado antigo ou de seed não derruba o perfil com 400.
+        for gravado, esperado in (("Masculino", "Homem"), ("Feminino", "Mulher"), ("Outro valor antigo", "Outro valor antigo")):
+            with self.subTest(gravado=gravado):
+                self.repository.aluno.identificacao_genero = gravado
+                status, body = await self.asgi_request("/usuarios/me", method="GET")
+
+                self.assertEqual(status, 200)
+                self.assertEqual(body["identificacao_genero"], esperado)
 
     async def test_patch_vazio_mantem_contrato_parcial_atual(self):
         status, body = await self.asgi_request("/usuarios/me", {})
 
         self.assertEqual(status, 200)
         self.assertEqual(body["telefone"], "85999990000")
-        self.assertEqual(body["bairro_id"], "Centro")
+        self.assertEqual(body["bairro_id"], 1)
 
     async def test_campos_nao_editaveis_sao_rejeitados_sem_persistencia(self):
         for campo, valor in (

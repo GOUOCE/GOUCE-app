@@ -138,7 +138,10 @@ def obter_rodizio(
     description=(
         "Valida a configuração e gera a escala das próximas semanas sem persistir "
         "nenhum dado. Se a demanda prevista superar assentos mais a capacidade "
-        "máxima em pé, a prévia sinaliza o alerta de capacidade."
+        "máxima em pé, a prévia sinaliza o alerta de capacidade. A semana inicial "
+        "mantém os vínculos enviados; as seguintes rotacionam o conjunto por turno. "
+        "A demanda prevista é o maior volume diário de reservas ativas da semana, "
+        "separado por rota e turno, sem somar passageiros de dias diferentes."
     ),
     responses={
         **RODIZIO_ERROR_RESPONSES,

@@ -37,6 +37,21 @@ class _Query:
 
 
 class DistribuicaoHu016Test(unittest.TestCase):
+    def test_demanda_conta_alunos_distintos_e_viagens_separadas(self):
+        # Issue #559: dois alunos que usam ida e volta são 2 alunos e 4 viagens.
+        resultado = distribuir_alunos(
+            {
+                (1, "ida"): [Passageiro(10, "ida"), Passageiro(11, "ida")],
+                (1, "volta"): [Passageiro(10, "volta"), Passageiro(11, "volta")],
+            },
+            [OnibusDisponivel("ABC1D23", 3, 2, 1), OnibusDisponivel("DEF4G56", 3, 2, 2)],
+        )
+
+        self.assertEqual(
+            resultado["demanda_por_rota"],
+            [{"rota_id": 1, "total_alunos": 2, "total_viagens": 4}],
+        )
+
     def test_demanda_menor_que_assentos(self):
         resultado = distribuir_alunos(
             {1: [Passageiro(index, "ida") for index in range(3)]},
@@ -305,7 +320,7 @@ class RodizioHu020Test(unittest.TestCase):
             itens=[RodizioItemDTO(rota_id=1, onibus_id="LSN-4I49", turno="ida")],
         )
 
-        with patch.object(AlocacaoService, "_demanda", return_value={}):
+        with patch.object(AlocacaoService, "_demanda_no_periodo", return_value={}):
             resultado = service.preview(payload)
 
         self.assertEqual(resultado["semanas"], 4)
