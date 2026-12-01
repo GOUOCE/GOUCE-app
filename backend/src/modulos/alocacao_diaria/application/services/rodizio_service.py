@@ -109,6 +109,8 @@ class RodizioService:
                 raise RodizioError("Rota inexistente ou inativa.")
             if item.onibus_id not in buses:
                 raise RodizioError("Ônibus inexistente ou inativo.", 409)
+            # Persiste a placa exatamente como cadastrada (com ou sem hífen).
+            item.onibus_id = buses[item.onibus_id].placa_onibus
             key = (item.rota_id, item.turno)
             if key in vistos:
                 raise RodizioError("Uma rota não pode ter mais de uma configuração no mesmo turno.")

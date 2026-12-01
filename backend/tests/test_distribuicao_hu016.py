@@ -309,6 +309,19 @@ class RodizioHu020Test(unittest.TestCase):
         service._validar(payload)
         self.assertEqual(payload.itens[0].onibus_id, "LSN4I49")
 
+    def test_canonicaliza_placa_para_o_formato_persistido_no_banco(self):
+        session = self._session(
+            buses=[SimpleNamespace(placa_onibus="LSN-4I49", qtd_assentos=30, capacidade_maxima=15)]
+        )
+        service = RodizioService(session)
+        payload = RodizioRequestDTO(
+            data_inicio=date(2026, 11, 23),
+            itens=[RodizioItemDTO(rota_id=1, onibus_id="LSN4I49", turno="ida")],
+        )
+
+        service._validar(payload)
+        self.assertEqual(payload.itens[0].onibus_id, "LSN-4I49")
+
     def test_preview_calcula_escala_sem_erro_de_tipo(self):
         session = self._session(
             routes=[SimpleNamespace(id=1, nome="Rota 1")],
