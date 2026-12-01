@@ -1,6 +1,6 @@
 # Como executar os testes manuais de API — HU-020
 
-Execução pela **LLM**, com revisão de **Cauan Ricardo**. [Suíte de API: 11 casos](API-HU-020.md). Após as correções e o reteste em **30/11/2026**: **8 passaram, 0 falharam e 3 ficaram parciais**. Os cenários das cinco issues #566 a #570 passaram no escopo corrigido. A execução inicial (5 passaram, 5 falharam e 1 parcial) está preservada no registro histórico abaixo. A [UI tem 10 casos](../ui/UI-HU-020.md), pendentes de execução manual por Cauan.
+Execução pela **LLM**, com revisão de **Cauan Ricardo**. [Suíte de API: 11 casos](API-HU-020.md). Após as correções e o reteste em **30/11/2026**: **8 passaram, 0 falharam e 3 ficaram parciais**. Os cenários das cinco issues #566 a #570 passaram no escopo corrigido. A execução inicial (5 passaram, 5 falharam e 1 parcial) está preservada no registro histórico abaixo. A [UI tem 10 casos](../ui/UI-HU-020.md), executados em 30/11 e 01/12/2026 (3 passaram, 3 falharam e 4 ficaram parciais), com defeitos nas issues [#579](https://github.com/GOUOCE/GOUCE-app/issues/579), [#580](https://github.com/GOUOCE/GOUCE-app/issues/580) e [#581](https://github.com/GOUOCE/GOUCE-app/issues/581).
 
 ## Base e fontes
 
@@ -78,7 +78,7 @@ Cadastros e reservas foram preparados por HTTP; usuários aprovados, representan
 
 Issues classificadas como API/Back/HU-020, atribuídas a `jovirds`, autor do backend no PR #541. JSON das falhas somente nos corpos das issues. Três rodadas concorrentes tiveram sobreposição real: seis respostas 200, com duplicidade ativa na segunda rodada. Prévia com 52 semanas: 86,33 ms no ambiente local, sem representar teste de carga.
 
-Pendências de regra: início no passado (CT-003 parcial), instante da primeira troca e permitir ônibus arbitrário fora do rodízio (AC-15 versus bloqueio). Não foram abertas issues baseadas apenas nesses esperados inferidos. A seleção ignorada foi comprovada também com uma permutação que não aparece em nenhuma semana, e a recusa manual usa o próprio ônibus sugerido pelo sistema. Balanceamento de quilometragem não foi validado: faltam dados/contrato e definição da medição; essa parte do CT-002 não foi aprovada. UI não executada.
+Pendências de regra: início no passado (CT-003 parcial), instante da primeira troca e permitir ônibus arbitrário fora do rodízio (AC-15 versus bloqueio). Não foram abertas issues baseadas apenas nesses esperados inferidos. A seleção ignorada foi comprovada também com uma permutação que não aparece em nenhuma semana, e a recusa manual usa o próprio ônibus sugerido pelo sistema. Balanceamento de quilometragem não foi validado: faltam dados/contrato e definição da medição; essa parte do CT-002 não foi aprovada. UI executada em 30/11 e 01/12/2026 (10 casos: 3 passaram, 3 falharam, 4 parciais) — ver [suíte de UI](../ui/UI-HU-020.md) e as issues [#579](https://github.com/GOUOCE/GOUCE-app/issues/579), [#580](https://github.com/GOUOCE/GOUCE-app/issues/580) e [#581](https://github.com/GOUOCE/GOUCE-app/issues/581).
 
 ## Correções e reteste — 30/11/2026
 
@@ -114,4 +114,4 @@ O módulo recusa outro nome/tipo de banco e não cria schema por `create_all`. C
 
 Migration testada também em banco separado `hu020_migration_check`: na revisão 88, duas configurações ativas e uma inativa com itens reais; ao migrar para 89, permaneceu ativa a de maior id, preservando todos os três cabeçalhos e seus três itens. Downgrade para 88 e novo upgrade para 89 passaram. A migration bloqueia escritas durante a reconciliação e criação do índice; não exclui configurações ou itens históricos.
 
-As falhas originais continuam com JSON somente nas issues. Como o reteste não reproduziu novas falhas, nenhum novo JSON de evidência foi publicado. Não há pasta de execução/evidência no repositório; scripts, estado e credenciais temporários ficaram fora do Git. UI não executada.
+As falhas originais continuam com JSON somente nas issues. Como o reteste não reproduziu novas falhas, nenhum novo JSON de evidência foi publicado. Não há pasta de execução/evidência no repositório; scripts, estado e credenciais temporários ficaram fora do Git. UI executada em 30/11 e 01/12/2026 (10 casos: 3 passaram, 3 falharam, 4 parciais) — ver [suíte de UI](../ui/UI-HU-020.md) e as issues [#579](https://github.com/GOUOCE/GOUCE-app/issues/579), [#580](https://github.com/GOUOCE/GOUCE-app/issues/580) e [#581](https://github.com/GOUOCE/GOUCE-app/issues/581).
