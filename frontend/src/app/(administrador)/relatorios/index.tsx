@@ -1,14 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, ScrollView, TouchableOpacity, Modal } from 'react-native';
 import { Text, Button, Surface, TextInput } from 'react-native-paper';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, ChevronDown, Calendar, ClipboardList, Building2 } from 'lucide-react-native';
+import { ChevronLeft, ChevronDown, ClipboardList, Building2 } from 'lucide-react-native';
 
 import {
   relatorioService,
   ErrosForm,
   TipoRelatorio,
-  OpcoesFiltro,
   OpcaoSelect,
 } from '@/services/relatorioService';
 
@@ -39,20 +38,27 @@ export default function FiltrosRelatorioScreen() {
     onSelect: () => {},
   });
 
-  const carregarOpcoes = useCallback(async () => {
-    setCarregandoOpcoes(true);
-    try {
-      const dados: OpcoesFiltro = await relatorioService.obterOpcoesFiltros();
-      setTiposRelatorio(dados.tiposRelatorio || []);
-      setFaculdades(dados.faculdades || []);
-    } finally {
-      setCarregandoOpcoes(false);
-    }
-  }, []);
-
   useEffect(() => {
-    carregarOpcoes();
-  }, [carregarOpcoes]);
+    let ativo = true;
+    async function carregar() {
+      setCarregandoOpcoes(true);
+      try {
+        const dados = await relatorioService.obterOpcoesFiltros();
+        if (ativo) {
+          setTiposRelatorio(dados.tiposRelatorio || []);
+          setFaculdades(dados.faculdades || []);
+        }
+      } finally {
+        if (ativo) {
+          setCarregandoOpcoes(false);
+        }
+      }
+    }
+    carregar();
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   const abrirPicker = (title: string, options: OpcaoSelect[], onSelect: (val: string) => void) => {
     setModalPicker({ visible: true, title, options, onSelect });
