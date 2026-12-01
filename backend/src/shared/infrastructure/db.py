@@ -43,6 +43,7 @@ def create_tables():
         AlocacaoAlunoORM,
         AlocacaoDiariaORM,
     )
+    from src.modulos.avisos.model.entities.aviso import AvisoORM
 
     Base.metadata.create_all(bind=engine)
 

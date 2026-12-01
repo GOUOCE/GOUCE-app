@@ -163,6 +163,18 @@ class AlocacaoServiceValidacaoTest(unittest.TestCase):
 
         self.assertEqual(alocacao["onibus_id"], "CMA4J33")
 
+    def test_grava_a_placa_exatamente_como_esta_no_banco_mesmo_com_hifen(self):
+        # Issue #558: placa antiga com hífen na tabela `onibus` não pode virar chave inexistente.
+        self.onibus.placa_onibus = "OCR-2011"
+        for informada in ("OCR2011", "ocr-2011", "OCR-2011"):
+            with self.subTest(informada=informada):
+                alocacao = self._alocacao(rota_id=1)
+                alocacao["onibus_id"] = informada
+
+                self.service._validar_payload(self.data, [alocacao], permitir_realocacao=True)
+
+                self.assertEqual(alocacao["onibus_id"], "OCR-2011")
+
     def test_realocacao_rejeita_onibus_fora_do_rodizio_da_semana(self):
         configuracao = SimpleNamespace(
             id=1,
@@ -237,6 +249,34 @@ class AlocacaoServiceValidacaoTest(unittest.TestCase):
             alertas[0]["tipo"],
             "ONIBUS_DIFERENTE_DO_RODIZIO",
         )
+
+    def test_distribuicao_de_dia_passado_e_recusada_sem_gravar(self):
+        # Issue #542 (RN-004): o histórico de dias anteriores a hoje não pode ser alterado.
+        self.service._hoje = lambda: date(2026, 11, 19)
+        payload = SimpleNamespace(
+            data=date(2026, 11, 18),
+            modo="manual",
+            alocacoes=[SimpleNamespace(model_dump=lambda: self._alocacao())],
+        )
+
+        with self.assertRaises(DistribuicaoError) as contexto:
+            self.service.persist(payload)
+
+        self.assertEqual(
+            str(contexto.exception),
+            "Não é possível alterar a distribuição de um dia que já passou.",
+        )
+        self.assertEqual(contexto.exception.status_code, 422)
+
+    def test_distribuicao_de_hoje_nao_e_recusada_pela_regra_de_data(self):
+        self.service._hoje = lambda: date(2026, 11, 18)
+        payload = SimpleNamespace(data=date(2026, 11, 18), modo="manual", alocacoes=[])
+
+        with self.assertRaises(DistribuicaoError) as contexto:
+            self.service.persist(payload)
+
+        # Cai na validação seguinte (lista vazia), não na regra de dia passado.
+        self.assertEqual(str(contexto.exception), "A lista de alocações não pode ser vazia.")
 
 
 if __name__ == "__main__":

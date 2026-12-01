@@ -79,6 +79,9 @@ const formatarDataLonga = (iso: string) => {
   return `${NOMES_DIAS[data.getDay()]}, ${data.getDate()} de ${MESES[data.getMonth()]} de ${data.getFullYear()}`;
 };
 
+const textoAlunosAgendados = (total: number) =>
+  total === 1 ? '1 aluno agendado' : `${total} alunos agendados`;
+
 export default function DistribicaoLogisticaScreen() {
   const router = useRouter();
 
@@ -218,6 +221,13 @@ export default function DistribicaoLogisticaScreen() {
       return (
         <View style={[styles.badgeContainer, { backgroundColor: '#C2E7FF' }]}>
           <Text style={[styles.badgeText, { color: '#001D36' }]}>Alocada</Text>
+        </View>
+      );
+    }
+    if (status === 'previa') {
+      return (
+        <View style={[styles.badgeContainer, { backgroundColor: '#FFF4D6' }]}>
+          <Text style={[styles.badgeText, { color: '#5B4300' }]}>Prévia</Text>
         </View>
       );
     }
@@ -373,7 +383,7 @@ export default function DistribicaoLogisticaScreen() {
                     <View style={styles.detailRow}>
                       <Users size={18} color="#191C20" />
                       <Text style={styles.detailText}>
-                        {linha.alunosAgendados} alunos agendados
+                        {textoAlunosAgendados(linha.alunosAgendados)}
                       </Text>
                     </View>
 
@@ -398,7 +408,7 @@ export default function DistribicaoLogisticaScreen() {
                     ) : null}
                   </View>
 
-                  {!somenteLeitura || linha.excedentes > 0 ? (
+                  {!somenteLeitura ? (
                     <View style={styles.actionsCol}>
                       {!somenteLeitura ? (
                         <TouchableOpacity

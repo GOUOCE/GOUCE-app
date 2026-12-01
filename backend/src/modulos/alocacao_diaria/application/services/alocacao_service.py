@@ -1,4 +1,5 @@
 import json
+from collections import defaultdict
 from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
@@ -15,6 +16,9 @@ from src.modulos.alocacao_diaria.application.services.distribuicao import (
     Passageiro,
     distribuir_alunos,
 )
+from src.modulos.alocacao_diaria.application.services.rodizio_semanal import (
+    calcular_onibus_da_semana,
+)
 from src.modulos.alocacao_diaria.model.entities.alocacao import (
     AlocacaoAlunoORM,
     AlocacaoDiariaORM,
@@ -24,6 +28,9 @@ from src.modulos.alocacao_diaria.model.entities.rodizio_frota import (
     RodizioFrotaORM,
 )
 from src.shared.infrastructure.audit_model import LogAuditoriaORM
+
+
+MENSAGEM_DIA_PASSADO = "Não é possível alterar a distribuição de um dia que já passou."
 
 
 class DistribuicaoError(ValueError):
@@ -46,34 +53,11 @@ class AlocacaoService:
         rota_id: int,
         turno: str,
     ) -> set[str] | None:
-        configuracao = (
-            self.session.query(RodizioFrotaORM)
-            .filter(RodizioFrotaORM.ativo.is_(True))
-            .order_by(RodizioFrotaORM.id.desc())
-            .first()
-        )
-        if configuracao is None:
+        rodizio = self._rodizio_para(target)
+        if not rodizio:
             return None
-
-        inicio = configuracao.data_inicio - timedelta(
-            days=configuracao.data_inicio.weekday()
-        )
-        target_inicio = target - timedelta(days=target.weekday())
-        if target_inicio < inicio:
-            return None
-
-        semana = (target_inicio - inicio).days // 7
-        if semana >= configuracao.semanas:
-            return None
-
-        itens = (
-            self.session.query(RodizioFrotaItemORM)
-            .filter(RodizioFrotaItemORM.rodizio_id == configuracao.id)
-            .filter(RodizioFrotaItemORM.rota_id == rota_id)
-            .filter(RodizioFrotaItemORM.turno == turno)
-            .all()
-        )
-        return {self._normalizar_placa(item.onibus_id) for item in itens}
+        placa = rodizio.get((rota_id, turno))
+        return {placa} if placa is not None else set()
 
     def _alertas_fora_do_rodizio(
         self,
@@ -189,23 +173,7 @@ class AlocacaoService:
             .filter(RodizioFrotaItemORM.rodizio_id == configuracao.id)
             .all()
         )
-        mapping: dict[int | tuple[int, str], str] = {}
-        for turno in ("ida", "volta"):
-            base = sorted(
-                [item for item in itens if item.turno == turno],
-                key=lambda item: item.rota_id,
-            )
-            if not base:
-                continue
-            pool = sorted({item.onibus_id for item in base})
-            route_indexes = {
-                rota_id: index
-                for index, rota_id in enumerate(sorted({item.rota_id for item in base}))
-            }
-            for item in base:
-                bus = pool[(route_indexes[item.rota_id] + semana) % len(pool)]
-                mapping[(item.rota_id, turno)] = bus
-        return mapping
+        return calcular_onibus_da_semana(itens, semana)
 
     def _alocacoes_persistidas(self, target: date) -> list[dict] | None:
         alocacoes = (
@@ -300,11 +268,19 @@ class AlocacaoService:
         )
         return {agendamento_id: (aluno_id, nome) for agendamento_id, aluno_id, nome in rows}
 
+    @staticmethod
+    def _hoje() -> date:
+        """Data de hoje no fuso do servidor (America/Fortaleza); isolada para os testes."""
+        return date.today()
+
     def persist(
         self,
         payload: DistribuicaoRequestDTO,
         usuario_executor_id: int | None = None,
     ) -> dict:
+        # RN-004: o histórico de períodos anteriores não pode ser alterado (issue #542).
+        if payload.data < self._hoje():
+            raise DistribuicaoError(MENSAGEM_DIA_PASSADO)
         excedentes_globais: list[dict] = []
         if payload.modo == "automatico":
             preview = self.preview(payload.data)
@@ -360,9 +336,20 @@ class AlocacaoService:
         ]
 
     def _demanda(self, target: date):
+        return self._demanda_no_periodo(target, target).get(target, {})
+
+    def _demanda_no_periodo(
+        self, inicio: date, fim: date
+    ) -> dict[date, dict[tuple[int, str], list[Passageiro]]]:
+        """Carrega o intervalo uma vez, preservando a demanda por dia/rota/turno."""
         bookings = (
             self.session.query(AgendamentoORM)
-            .filter(AgendamentoORM.data == target, AgendamentoORM.status == "ATIVO")
+            .filter(
+                AgendamentoORM.data >= inicio,
+                AgendamentoORM.data <= fim,
+                AgendamentoORM.status == "ATIVO",
+            )
+            .order_by(AgendamentoORM.data, AgendamentoORM.id)
             .all()
         )
         routes = self.session.query(RotaPrincipalORM).filter(RotaPrincipalORM.ativo.is_(True)).all()
@@ -372,8 +359,9 @@ class AlocacaoService:
                 RotaComplementarORM.ativo.is_(True)
             )
         }
-        demand: dict[tuple[int, str], list[Passageiro]] = {}
+        por_dia: dict[date, dict[tuple[int, str], list[Passageiro]]] = defaultdict(dict)
         for booking in bookings:
+            demand = por_dia[booking.data]
             for turno, enabled in (("ida", booking.usa_ida), ("volta", booking.usa_volta)):
                 if not enabled:
                     continue
@@ -384,7 +372,7 @@ class AlocacaoService:
                     )
                 passenger = Passageiro(booking.id, turno)
                 demand.setdefault((route_id, turno), []).append(passenger)
-        return demand
+        return dict(por_dia)
 
     @staticmethod
     def _route_for(booking, turno, routes, complementary):
@@ -432,10 +420,11 @@ class AlocacaoService:
             prefix = getattr(rota, "nome", f"Rota {rota.id}")
             bus_id = self._normalizar_placa(allocation.get("onibus_id") or "")
             turno = allocation.get("turno", "ida")
-            allocation["onibus_id"] = bus_id
             bus = buses.get(bus_id)
             if bus is None:
                 raise DistribuicaoError(f"{prefix}: ônibus {bus_id} inexistente ou inativo.")
+            # Grava a chave real do ônibus (issue #558): placas antigas podem ter hífen no banco.
+            allocation["onibus_id"] = bus.placa_onibus
             if permitir_realocacao:
                 onibus_da_semana = self._onibus_do_rodizio_na_semana(
                     target,

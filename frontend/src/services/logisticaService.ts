@@ -83,7 +83,8 @@ export interface LinhaDistribuicao {
   horarioSaida: string;
   horarioVolta: string;
   faculdades: string[];
-  status: 'pendente' | 'alocada' | 'superlotada';
+  // 'previa' = há alocações sugeridas, mas a distribuição do dia ainda não foi confirmada (issue #559).
+  status: 'pendente' | 'previa' | 'alocada' | 'superlotada';
   alunosAgendados: number;
   alunosSentados: number;
   alunosEmPe: number;
@@ -162,6 +163,17 @@ function iniciaisDeNome(nome: string): string {
   if (partes.length === 0) return '?';
   if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
   return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
+}
+
+export const MENSAGEM_DIA_PASSADO =
+  'Este dia já passou: a distribuição é somente consulta e não pode ser alterada.';
+
+/** Dia anterior a hoje (data local do aparelho): somente consulta, sem alterar a distribuição (issue #542). */
+export function ehDiaPassado(dataIso: string, hoje: Date = new Date()): boolean {
+  const ano = hoje.getFullYear();
+  const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+  const dia = String(hoje.getDate()).padStart(2, '0');
+  return dataIso < `${ano}-${mes}-${dia}`;
 }
 
 /**
@@ -270,6 +282,7 @@ function montarLinha(
   alocacoes: AlocacaoDistribuicao[],
   excedentesGlobais: ExcedenteGlobal[],
   referencias: Awaited<ReturnType<typeof obterReferencias>>,
+  distribuicaoConfirmada = true,
 ): LinhaDistribuicao {
   const rotaId = Number(demanda.rota_id);
   const alocacoesRota = alocacoes.filter((item) => Number(item.rota_id) === rotaId);
@@ -296,7 +309,9 @@ function montarLinha(
         ? 'pendente'
         : excedentes > 0
           ? 'superlotada'
-          : 'alocada',
+          : distribuicaoConfirmada
+            ? 'alocada'
+            : 'previa',
     alunosAgendados: Number(demanda.total_alunos),
     alunosSentados: alocacoesRota.reduce((total, item) => total + Number(item.sentados ?? 0), 0),
     alunosEmPe: alocacoesRota.reduce((total, item) => total + Number(item.em_pe ?? 0), 0),
@@ -331,6 +346,7 @@ async function obterDadosDistribuicao(
       preview.alocacoes,
       preview.excedentes_globais,
       referencias,
+      Boolean(preview.distribuicao_persistida) || preview.status_logistico === 'DISTRIBUIDO',
     ),
   );
 
