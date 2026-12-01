@@ -50,7 +50,9 @@
         }
       ],
       "expo-splash-screen",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-font",
+      "expo-status-bar"
     ],
     "scheme": "gouoce-app",
     "extra": {

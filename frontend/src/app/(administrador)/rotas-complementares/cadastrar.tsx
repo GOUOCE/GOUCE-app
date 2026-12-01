@@ -331,7 +331,7 @@ export default function CadastrarRotaComplementarScreen() {
         {/* Botão Finalizar Cadastro */}
         <Button
           mode="contained"
-          onPress={handleSubmit(onSubmit)}
+          onPress={() => handleSubmit(onSubmit)()}
           loading={isLoading}
           disabled={isLoading}
           style={styles.saveButton}

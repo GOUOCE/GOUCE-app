@@ -71,7 +71,7 @@ describe('Anexo de arquivos no cadastro e na renovação (#192)', () => {
 
     it(`${metodo} no celular: continua enviando { uri, name, type }`, async () => {
       jest.replaceProperty(Platform, 'OS', 'android');
-      const append = jest.spyOn(FormData.prototype, 'append');
+      const append = jest.spyOn(FormData.prototype, 'append') as any;
 
       await userService[metodo]({
         ...base,

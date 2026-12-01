@@ -1,4 +1,6 @@
 import { api } from '@/api/api';
+import { bairroService } from '@/services/bairroService';
+import { faculdadeService } from '@/services/faculdadeService';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
@@ -9,6 +11,29 @@ export type FormatoExportacao = 'pdf' | 'planilha';
 export interface OpcaoSelect {
   label: string;
   value: string;
+}
+
+export interface OpcoesFiltro {
+  tiposRelatorio: OpcaoSelect[];
+  faculdades: OpcaoSelect[];
+  bairros: OpcaoSelect[];
+}
+
+export interface FiltrosForm {
+  tipo: TipoRelatorio;
+  dataInicial: string;
+  dataFinal: string;
+  faculdadeId: string;
+  bairroId: string;
+}
+
+export interface ErrosForm {
+  tipo?: string;
+  dataInicial?: string;
+  dataFinal?: string;
+  faculdadeId?: string;
+  bairroId?: string;
+  geral?: string;
 }
 
 export interface FiltrosRelatorioPayload {
@@ -165,6 +190,46 @@ async function salvarArquivo(conteudo: ArrayBuffer, nome: string, mimeType: stri
 }
 
 export const relatorioService = {
+  async obterOpcoesFiltros(): Promise<OpcoesFiltro> {
+    const tiposRelatorio = (Object.keys(TIPOS_RELATORIO) as TipoRelatorio[]).map((valor) => ({
+      label: TIPOS_RELATORIO[valor],
+      value: valor,
+    }));
+
+    const [faculdadesResultado, bairrosResultado] = await Promise.allSettled([
+      faculdadeService.listarFaculdades(),
+      bairroService.listarBairros(),
+    ]);
+
+    const faculdades =
+      faculdadesResultado.status === 'fulfilled'
+        ? faculdadesResultado.value
+            .filter((faculdade) => faculdade.ativo)
+            .map((faculdade) => ({
+              label: faculdade.sigla
+                ? `${faculdade.sigla} - ${faculdade.nome}`
+                : faculdade.nome,
+              value: String(faculdade.id),
+            }))
+        : [];
+
+    const bairros =
+      bairrosResultado.status === 'fulfilled'
+        ? bairrosResultado.value
+            .filter((bairro) => bairro.ativo)
+            .map((bairro) => ({
+              label: bairro.nome,
+              value: String(bairro.id),
+            }))
+        : [];
+
+    return {
+      tiposRelatorio,
+      faculdades: [{ label: 'Todas as faculdades', value: 'todas' }, ...faculdades],
+      bairros: [{ label: 'Todos os bairros', value: 'todos' }, ...bairros],
+    };
+  },
+
   async gerarRelatorio(payload: FiltrosRelatorioPayload): Promise<RelatorioTransporteDTO> {
     const response = await api.get<RelatorioTransporteDTO>(
       `/relatorios/transporte-universitario?${montarQueryRelatorio(payload)}`,

@@ -67,7 +67,7 @@ describe('Vínculos do cadastro e renovação de aluno', () => {
 
   for (const metodo of ['register', 'renovarVinculo'] as const) {
     it(`${metodo}: envia os IDs escolhidos no FormData`, async () => {
-      const append = jest.spyOn(FormData.prototype, 'append');
+      const append = jest.spyOn(FormData.prototype, 'append') as any;
       await userService[metodo](dados);
       expect(append).toHaveBeenCalledWith('bairro_id', '7');
       expect(append).toHaveBeenCalledWith('faculdade_id', '9');

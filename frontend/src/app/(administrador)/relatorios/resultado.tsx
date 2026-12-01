@@ -29,7 +29,6 @@ export default function ResultadoRelatorioScreen() {
     dataInicial?: string;
     dataFinal?: string;
     faculdadeId?: string;
-    bairroId?: string;
   }>();
 
   const filtros = useMemo<FiltrosRelatorioPayload>(
@@ -38,9 +37,8 @@ export default function ResultadoRelatorioScreen() {
       dataInicial: params.dataInicial || '',
       dataFinal: params.dataFinal || '',
       faculdadeId: params.faculdadeId,
-      bairroId: params.bairroId,
     }),
-    [params.tipo, params.dataInicial, params.dataFinal, params.faculdadeId, params.bairroId],
+    [params.tipo, params.dataInicial, params.dataFinal, params.faculdadeId],
   );
 
   const [relatorio, setRelatorio] = useState<RelatorioTransporteDTO | null>(null);
@@ -100,6 +98,7 @@ export default function ResultadoRelatorioScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: '#F8F9FF' }]}>
+      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()}>
           <ChevronLeft size={32} color="#333" />
@@ -107,6 +106,7 @@ export default function ResultadoRelatorioScreen() {
         <Text variant="headlineSmall" style={styles.headerTitle}>Resultados</Text>
       </View>
 
+      {/* Modal de Exportação */}
       <Modal
         visible={modalExportarVisible}
         transparent
@@ -135,7 +135,7 @@ export default function ResultadoRelatorioScreen() {
 
               <TouchableOpacity style={styles.radioRow} onPress={() => setFormatoExportacao('planilha')}>
                 <RadioButton value="planilha" color="#3E5F90" />
-                <Text style={styles.radioLabel}>Planilha (.xlsx)</Text>
+                <Text style={styles.radioLabel}>Planilha (.csv)</Text>
               </TouchableOpacity>
             </RadioButton.Group>
 
@@ -162,6 +162,7 @@ export default function ResultadoRelatorioScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Chips dos Filtros Selecionados */}
         <View style={styles.chipsRow}>
           <Surface style={styles.chip} elevation={0}>
             <Text style={styles.chipText}>
@@ -180,11 +181,6 @@ export default function ResultadoRelatorioScreen() {
               {relatorio?.filtros.faculdade_nome || 'Todas as faculdades'}
             </Text>
           </Surface>
-          <Surface style={styles.chip} elevation={0}>
-            <Text style={styles.chipText}>
-              {relatorio?.filtros.bairro_nome || 'Todos os bairros'}
-            </Text>
-          </Surface>
         </View>
 
         {loading ? (
@@ -201,10 +197,7 @@ export default function ResultadoRelatorioScreen() {
           </View>
         ) : relatorio ? (
           <View style={styles.resultsContent}>
-            <Text style={styles.emitidoText}>
-              Emitido por {relatorio.emitido_por} em {formatarDataRelatorio(relatorio.emitido_em)}
-            </Text>
-
+            {/* Seção Resultado Geral */}
             <Text variant="titleMedium" style={styles.sectionTitle}>Resultado geral</Text>
             <Surface style={styles.consolidadoCard} elevation={0}>
               <View style={styles.gridRow}>
@@ -223,24 +216,18 @@ export default function ResultadoRelatorioScreen() {
               <View style={styles.gridRow}>
                 <View style={styles.gridCol}>
                   <Text style={styles.cardLabel}>Faltas registradas</Text>
-                  <Text style={[styles.cardValue, { color: '#B00020' }]}>
+                  <Text style={styles.cardValue}>
                     {relatorio.total_faltas} ({formatarPercentualRelatorio(relatorio.taxa_faltas)})
                   </Text>
                 </View>
                 <View style={styles.gridCol}>
-                  <Text style={styles.cardLabel}>Pendentes</Text>
-                  <Text style={styles.cardValue}>{relatorio.total_pendentes}</Text>
-                </View>
-              </View>
-
-              <View style={styles.gridRow}>
-                <View style={styles.fullCol}>
                   <Text style={styles.cardLabel}>Rota com maior demanda</Text>
                   <Text style={styles.cardValue}>{relatorio.rota_maior_demanda}</Text>
                 </View>
               </View>
             </Surface>
 
+            {/* Seção Dias Trabalhados por Motorista */}
             {relatorio.motoristas.length > 0 && (
               <>
                 <Text variant="titleMedium" style={styles.sectionTitle}>Dias trabalhados por motorista</Text>
@@ -254,81 +241,13 @@ export default function ResultadoRelatorioScreen() {
                       <Text style={styles.motSub}>
                         {motorista.dias_trabalhados} dias • {motorista.rotas_alocadas}
                       </Text>
-                      <Text style={styles.motEscala}>{motorista.escala}</Text>
                     </View>
                   ))}
                 </Surface>
               </>
             )}
 
-            <Text variant="titleMedium" style={styles.sectionTitle}>Quantidade por faculdade</Text>
-            <Surface style={styles.categoriaCard} elevation={0}>
-              {relatorio.por_faculdade.length === 0 ? (
-                <Text style={styles.td}>Sem faculdades no período.</Text>
-              ) : (
-                relatorio.por_faculdade.map((categoria, indice) => (
-                  <View
-                    key={`${categoria.nome}-${indice}`}
-                    style={[styles.categoriaRow, indice > 0 && styles.rowBorder]}
-                  >
-                    <Text style={styles.categoriaNome}>{categoria.nome}</Text>
-                    <Text style={styles.td}>
-                      {categoria.agendamentos} agend. / {categoria.embarques} emb. / {categoria.faltas} faltas
-                    </Text>
-                  </View>
-                ))
-              )}
-            </Surface>
-
-            <Text variant="titleMedium" style={styles.sectionTitle}>Quantidade por bairro</Text>
-            <Surface style={styles.categoriaCard} elevation={0}>
-              {relatorio.por_bairro.length === 0 ? (
-                <Text style={styles.td}>Sem bairros no período.</Text>
-              ) : (
-                relatorio.por_bairro.map((categoria, indice) => (
-                  <View
-                    key={`${categoria.nome}-${indice}`}
-                    style={[styles.categoriaRow, indice > 0 && styles.rowBorder]}
-                  >
-                    <Text style={styles.categoriaNome}>{categoria.nome}</Text>
-                    <Text style={styles.td}>
-                      {categoria.agendamentos} agend. / {categoria.embarques} emb. / {categoria.faltas} faltas
-                    </Text>
-                  </View>
-                ))
-              )}
-            </Surface>
-
-            <Text variant="titleMedium" style={styles.sectionTitle}>Detalhamento por dia e rota</Text>
-            <Surface style={styles.tableCard} elevation={0}>
-              <View style={styles.tableHeaderRow}>
-                <Text style={[styles.th, { flex: 1 }]}>Data</Text>
-                <Text style={[styles.th, { flex: 2 }]}>Rota / Localidade</Text>
-                <Text style={[styles.th, { flex: 0.8 }]}>Agend.</Text>
-                <Text style={[styles.th, { flex: 0.8 }]}>Emb.</Text>
-                <Text style={[styles.th, { flex: 0.8 }]}>Faltas</Text>
-                <Text style={[styles.th, { flex: 0.9 }]}>Taxa</Text>
-              </View>
-
-              {relatorio.linhas.map((linha, indice) => (
-                <View key={`${linha.data}-${linha.rota}-${indice}`} style={styles.tableBodyRow}>
-                  <Text style={[styles.td, { flex: 1 }]}>{formatarDataRelatorio(linha.data)}</Text>
-                  <View style={{ flex: 2 }}>
-                    <Text style={styles.tdBold} numberOfLines={1}>{linha.rota}</Text>
-                    <Text style={styles.tdSub} numberOfLines={1}>
-                      {[...linha.localidades, ...linha.faculdades_destino].join(' • ') || 'Sem localidade'}
-                    </Text>
-                  </View>
-                  <Text style={[styles.td, { flex: 0.8 }]}>{linha.agendados}</Text>
-                  <Text style={[styles.td, { flex: 0.8 }]}>{linha.embarques}</Text>
-                  <Text style={[styles.td, { flex: 0.8 }]}>{linha.faltas}</Text>
-                  <Text style={[styles.tdBold, { flex: 0.9, color: '#00639A' }]}>
-                    {formatarPercentualRelatorio(linha.taxa_presenca)}
-                  </Text>
-                </View>
-              ))}
-            </Surface>
-
+            {/* Botão Exportar */}
             <View style={styles.exportContainer}>
               <Button
                 mode="outlined"
@@ -404,10 +323,6 @@ const styles = StyleSheet.create({
   resultsContent: {
     gap: 20,
   },
-  emitidoText: {
-    color: '#74777F',
-    fontSize: 12,
-  },
   sectionTitle: {
     fontWeight: 'bold',
     color: '#191C20',
@@ -426,9 +341,6 @@ const styles = StyleSheet.create({
   },
   gridCol: {
     width: '48%',
-  },
-  fullCol: {
-    width: '100%',
   },
   cardLabel: {
     fontSize: 12,
@@ -463,65 +375,6 @@ const styles = StyleSheet.create({
   motSub: {
     color: '#74777F',
     fontSize: 13,
-  },
-  motEscala: {
-    color: '#00639A',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  categoriaCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#E0E2EC',
-  },
-  categoriaRow: {
-    paddingVertical: 8,
-  },
-  categoriaNome: {
-    fontWeight: 'bold',
-    color: '#191C20',
-    fontSize: 14,
-  },
-  tableCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E0E2EC',
-    overflow: 'hidden',
-  },
-  tableHeaderRow: {
-    flexDirection: 'row',
-    backgroundColor: '#E0E2EC',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  th: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: '#191C20',
-  },
-  tableBodyRow: {
-    flexDirection: 'row',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
-    alignItems: 'center',
-  },
-  td: {
-    fontSize: 12,
-    color: '#43474E',
-  },
-  tdBold: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#191C20',
-  },
-  tdSub: {
-    fontSize: 11,
-    color: '#74777F',
   },
   exportContainer: {
     marginTop: 16,

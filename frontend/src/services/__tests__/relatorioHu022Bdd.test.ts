@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Platform } from 'react-native';
 
 const mockGet = jest.fn<(url: string, config?: unknown) => Promise<any>>();
-const mockFileWrite = jest.fn<() => Promise<void>>();
-const mockShareAsync = jest.fn<() => Promise<string>>();
+const mockFileWrite = jest.fn<(...args: unknown[]) => Promise<void>>();
+const mockShareAsync = jest.fn<(...args: unknown[]) => Promise<string>>();
 
 jest.mock('@/api/api', () => ({
   api: {
@@ -21,12 +21,12 @@ jest.mock('expo-file-system', () => ({
       this.uri = `file://cache/${partes[partes.length - 1]}`;
     }
 
-    write = (...args: unknown[]) => mockFileWrite(...(args as []));
+    write = (...args: unknown[]) => mockFileWrite(...args);
   },
 }));
 
 jest.mock('expo-sharing', () => ({
-  shareAsync: (...args: unknown[]) => mockShareAsync(...(args as [])),
+  shareAsync: (...args: unknown[]) => mockShareAsync(...args),
 }));
 
 jest.mock('@react-native-async-storage/async-storage', () => ({

@@ -19,19 +19,6 @@ export default function AdminLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="administradores" />
-      <Stack.Screen name="solicitacoes" />
-      <Stack.Screen name="bairros" />
-      <Stack.Screen name="faculdades" />
-      <Stack.Screen name="frota" />
-      <Stack.Screen name="motoristas" />
-      <Stack.Screen name="representantes" />
-      <Stack.Screen name="rotas-principais" />
-      <Stack.Screen name="rotas-complementares" />
-      <Stack.Screen name="logistica/embarque" />
-      <Stack.Screen name="cadastrar-administrador" />
-    </Stack>
+    <Stack screenOptions={{ headerShown: false }} />
   );
 }
