@@ -7,7 +7,7 @@
 | **Ambiente** | iPhone, Expo Go SDK 58; app = `develop` + SDK 58 (PR #583) + front do PR #554 (`feature/hu-021-registro-embarque-frequencia`); API `develop` `bcfe8e4f3` |
 | **Caso relacionado** | `CS2-HU021-04` (Critério de Sucesso 2) |
 | **Documentação** | [README, execução no celular](../README.md#execução-no-celular-02122026) |
-| **Issue relacionada** | a abrir (autor do PR #554) |
+| **Issue relacionada** | [#587](https://github.com/GOUOCE/GOUCE-app/issues/587) (front do PR #554) |
 
 ---
 

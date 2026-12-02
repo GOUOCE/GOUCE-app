@@ -7,7 +7,7 @@
 | **Ambiente** | `develop` `bcfe8e4f3`, stack isolada (1 contêiner da API, 1 worker uvicorn, PostgreSQL 15), `http://localhost:8160` |
 | **Caso relacionado** | Critério de Sucesso 3 (resposta < 3 s) e teste de estresse de 60 alunos |
 | **Documentação** | [Critérios de Sucesso — README](../README.md#3-tempo-de-resposta-rnf-001-até-3-s) |
-| **Issue relacionada** | a abrir |
+| **Issue relacionada** | [#585](https://github.com/GOUOCE/GOUCE-app/issues/585) |
 
 ---
 

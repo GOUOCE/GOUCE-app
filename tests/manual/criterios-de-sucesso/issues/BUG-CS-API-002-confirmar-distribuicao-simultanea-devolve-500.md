@@ -7,7 +7,7 @@
 | **Ambiente** | `develop` `bcfe8e4f3`, stack isolada, `http://localhost:8160` |
 | **Caso relacionado** | `CT-HU016-API-007` (confirmação) e Critério de Sucesso 1 |
 | **Documentação** | [Critérios de Sucesso — README](../README.md#1-teste-de-estresse-de-capacidade) |
-| **Issue relacionada** | a abrir |
+| **Issue relacionada** | [#586](https://github.com/GOUOCE/GOUCE-app/issues/586) |
 
 ---
 
