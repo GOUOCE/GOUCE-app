@@ -989,6 +989,30 @@ describe('Telas da Lista de Embarque integradas à API (HU-018)', () => {
       }
     });
 
+    it('apaga a faixa de pendência sozinha quando a conexão volta, sem evento de reconexão (issue #587)', async () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(2026, 10, 21, 12, 0, 0));
+      mockSearchParams = { rotaId: '1', modoFixo: 'true' };
+
+      mockApiPatch.mockRejectedValueOnce(new Error('Network Error'));
+      const root = await renderizar(<AdminListaEmbarqueScreen />);
+
+      await pressionar(encontrarBotaoPorTestId(root, 'botao-presenca-presente-1'));
+      const faixas = () =>
+        root.root.findAll((node: any) => node.props?.testID === 'banner-sincronizacao-pendente');
+      expect(faixas().length).toBeGreaterThan(0);
+
+      // A conexão volta, mas nenhum evento `online`/foco é disparado (caso do celular).
+      mockApiPatch.mockResolvedValue({ data: { status_presenca: 'PRESENTE' } } as any);
+      await renderer.act(async () => {
+        await jest.advanceTimersByTimeAsync(INTERVALO_POLLING_LISTA_MS * 2);
+      });
+      await flushAsync();
+
+      expect(mockApiPatch).toHaveBeenCalledTimes(2);
+      expect(faixas()).toHaveLength(0);
+    });
+
     it('atualiza chamada automaticamente via polling e foco de janela sem recarregar a página', async () => {
       jest.useFakeTimers();
       jest.setSystemTime(new Date(2026, 10, 26, 12, 0, 0));

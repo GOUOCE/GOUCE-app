@@ -118,6 +118,8 @@ function obterTotaisFrequencia(alunos: AlunoEmbarqueItem[]): {
   return { totalPresentes, totalFaltas, totalPendentes };
 }
 
+const INTERVALO_RECHECAGEM_PENDENCIA_MS = 5000;
+
 async function buscarFrequenciasPendentesRota(rotaId: number, dataIso?: string) {
   const obterPendentes = (listaEmbarqueService as any)?.obterFrequenciasPendentes;
   if (typeof obterPendentes !== 'function') {
@@ -391,6 +393,36 @@ export function ListaEmbarqueConteudo({
       appStateSubscription?.remove?.();
     };
   }, [rotaAtivaId, dataOperacaoIso, perfil, iesResponsavel]);
+
+  // Issue #587: enquanto a faixa de pendência está na tela, reconfere a fila local a
+  // cada poucos segundos. No celular a reconexão não dispara `online` e as abas do
+  // Expo Router continuam montadas, então a faixa dependia de outro gatilho.
+  useEffect(() => {
+    if (!sincronizacaoPendente || rotaAtivaId === null) return;
+
+    let ativo = true;
+    const intervalo = setInterval(() => {
+      void (async () => {
+        try {
+          const sincronizar = (listaEmbarqueService as any)?.sincronizarFrequenciasPendentes;
+          if (typeof sincronizar === 'function') {
+            await sincronizar.call(listaEmbarqueService);
+          }
+          const pendentes = await buscarFrequenciasPendentesRota(rotaAtivaId, dataOperacaoIso);
+          if (ativo) {
+            setSincronizacaoPendente(pendentes.length > 0);
+          }
+        } catch {
+          // Sem conexão: mantém a faixa e tenta de novo no próximo ciclo.
+        }
+      })();
+    }, INTERVALO_RECHECAGEM_PENDENCIA_MS);
+
+    return () => {
+      ativo = false;
+      clearInterval(intervalo);
+    };
+  }, [sincronizacaoPendente, rotaAtivaId, dataOperacaoIso]);
 
   const rotaSelecionadaOpcao = useMemo(
     () => rotasDisponiveis.find((item) => item.id === rotaSelecionadaId) ?? null,

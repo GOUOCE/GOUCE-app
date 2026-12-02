@@ -40,6 +40,10 @@ class _FakeQuery:
 class _FakeSession:
     def __init__(self, itens_por_modelo):
         self._itens_por_modelo = itens_por_modelo
+        self.comandos = []
+
+    def execute(self, comando, parametros=None):
+        self.comandos.append((str(comando), parametros))
 
     def query(self, modelo):
         return _FakeQuery(self._itens_por_modelo.get(modelo, []))
@@ -277,6 +281,30 @@ class AlocacaoServiceValidacaoTest(unittest.TestCase):
 
         # Cai na validação seguinte (lista vazia), não na regra de dia passado.
         self.assertEqual(str(contexto.exception), "A lista de alocações não pode ser vazia.")
+
+    def test_confirmacao_trava_o_dia_antes_de_calcular_e_gravar(self):
+        # Issue #586: duas confirmações do mesmo dia não podem gravar ao mesmo tempo.
+        self.service._hoje = lambda: date(2026, 11, 18)
+        payload = SimpleNamespace(data=date(2026, 11, 18), modo="manual", alocacoes=[])
+
+        with self.assertRaises(DistribuicaoError):
+            self.service.persist(payload)
+
+        comandos = self.service.session.comandos
+        self.assertEqual(len(comandos), 1)
+        self.assertIn("pg_advisory_xact_lock", comandos[0][0])
+        self.assertEqual(
+            comandos[0][1]["chave"], 7_100_000_000 + date(2026, 11, 18).toordinal()
+        )
+
+    def test_dia_passado_recusado_nao_pega_o_lock(self):
+        self.service._hoje = lambda: date(2026, 11, 19)
+        payload = SimpleNamespace(data=date(2026, 11, 18), modo="manual", alocacoes=[])
+
+        with self.assertRaises(DistribuicaoError):
+            self.service.persist(payload)
+
+        self.assertEqual(self.service.session.comandos, [])
 
 
 if __name__ == "__main__":
