@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { Button, Text, TextInput } from 'react-native-paper';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChevronLeft } from 'lucide-react-native';
 
@@ -15,7 +15,6 @@ import {
 } from '@/schemas/avisoSchema';
 import { avisoService } from '@/services/avisoService';
 import { AppPopup, PopupType } from '@/components/ui/AppPopup';
-import { CampoTextoAviso } from '@/components/avisos/CampoTextoAviso';
 import { getErrorMessage } from '@/utils/errorUtils';
 
 const LISTA = '/(administrador)/avisos';
@@ -57,9 +56,15 @@ export default function FormularioAvisoScreen() {
     defaultValues: { titulo: '', descricao: '' },
   });
 
+  const titulo = useWatch({ control, name: 'titulo' }) ?? '';
+  const descricao = useWatch({ control, name: 'descricao' }) ?? '';
+
+  // Fecha o formulário e volta para a lista que já está na pilha. Um replace abriria uma
+  // segunda cópia do Mural de Avisos e o botão de voltar teria que ser tocado duas vezes.
   const irParaLista = () => {
     closePopup();
-    router.replace(LISTA as any);
+    if (router.canGoBack()) router.back();
+    else router.replace(LISTA as any);
   };
 
   // A tela fica montada na pilha: ao voltar a ela, o formulário recomeça limpo ou com o aviso a editar.
@@ -111,7 +116,7 @@ export default function FormularioAvisoScreen() {
 
   const voltar = () => {
     if (!isDirty) {
-      router.replace(LISTA as any);
+      irParaLista();
       return;
     }
     showPopup({
@@ -193,42 +198,64 @@ export default function FormularioAvisoScreen() {
           <ActivityIndicator style={styles.carregando} color="#3e5f90" />
         ) : (
           <>
-            <Controller
-              control={control}
-              name="titulo"
-              render={({ field: { onChange, value } }) => (
-                <CampoTextoAviso
-                  label="Título *"
-                  value={value ?? ''}
-                  onChangeText={onChange}
-                  erro={errors.titulo?.message}
-                  limite={TITULO_MAX}
-                  mensagemLimite={`O título deve ter no máximo ${TITULO_MAX} caracteres.`}
-                  altura={96}
-                  permitirQuebraDeLinha={false}
-                  testID="aviso-titulo"
-                  erroTestID="aviso-titulo-erro"
-                />
-              )}
-            />
+            <View style={styles.campo}>
+              <Controller
+                control={control}
+                name="titulo"
+                render={({ field: { onChange, value } }) => (
+                  <TextInput
+                    label="Título *"
+                    mode="outlined"
+                    value={value ?? ''}
+                    // Enter no título vira espaço: ele é um texto de uma linha só
+                    onChangeText={(texto) => onChange(texto.replace(/\r?\n/g, ' '))}
+                    maxLength={TITULO_MAX}
+                    multiline
+                    error={!!errors.titulo}
+                    testID="aviso-titulo"
+                    style={[styles.input, styles.inputTitulo]}
+                  />
+                )}
+              />
+              <View style={styles.rodapeCampo}>
+                <Text style={styles.erro} testID="aviso-titulo-erro">
+                  {errors.titulo?.message ?? ''}
+                </Text>
+                <Text style={[styles.contador, titulo.length >= TITULO_MAX && styles.contadorNoLimite]}>
+                  {titulo.length}/{TITULO_MAX}
+                </Text>
+              </View>
+            </View>
 
-            <Controller
-              control={control}
-              name="descricao"
-              render={({ field: { onChange, value } }) => (
-                <CampoTextoAviso
-                  label="Descrição *"
-                  value={value ?? ''}
-                  onChangeText={onChange}
-                  erro={errors.descricao?.message}
-                  limite={DESCRICAO_MAX}
-                  mensagemLimite={`A descrição deve ter no máximo ${DESCRICAO_MAX} caracteres.`}
-                  altura={240}
-                  testID="aviso-descricao"
-                  erroTestID="aviso-descricao-erro"
-                />
-              )}
-            />
+            <View style={styles.campo}>
+              <Controller
+                control={control}
+                name="descricao"
+                render={({ field: { onChange, value } }) => (
+                  <TextInput
+                    label="Descrição *"
+                    mode="outlined"
+                    value={value ?? ''}
+                    onChangeText={onChange}
+                    maxLength={DESCRICAO_MAX}
+                    multiline
+                    error={!!errors.descricao}
+                    testID="aviso-descricao"
+                    style={[styles.input, styles.inputDescricao]}
+                  />
+                )}
+              />
+              <View style={styles.rodapeCampo}>
+                <Text style={styles.erro} testID="aviso-descricao-erro">
+                  {errors.descricao?.message ?? ''}
+                </Text>
+                <Text
+                  style={[styles.contador, descricao.length >= DESCRICAO_MAX && styles.contadorNoLimite]}
+                >
+                  {descricao.length}/{DESCRICAO_MAX}
+                </Text>
+              </View>
+            </View>
 
             <Button
               mode="contained"
@@ -262,6 +289,15 @@ const styles = StyleSheet.create({
   headerTitle: { fontWeight: 'bold', color: '#333', flex: 1 },
   scrollContent: { paddingHorizontal: 24, paddingBottom: 40 },
   carregando: { marginTop: 40 },
+  campo: { marginBottom: 12 },
+  input: { backgroundColor: '#fff' },
+  // Altura fixa: o texto longo rola por dentro do campo e não empurra nem vaza do layout
+  inputTitulo: { height: 96 },
+  inputDescricao: { height: 220 },
+  rodapeCampo: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, gap: 8 },
+  erro: { flex: 1, color: '#B00020', fontSize: 12 },
+  contador: { color: '#74777F', fontSize: 12 },
+  contadorNoLimite: { color: '#B00020', fontWeight: 'bold' },
   botao: { marginTop: 16, borderRadius: 28, backgroundColor: '#3e5f90' },
   botaoConteudo: { height: 52 },
 });

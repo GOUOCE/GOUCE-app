@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import FormularioAvisoScreen from '../../app/(administrador)/avisos/formulario';
@@ -169,34 +170,31 @@ describe('Mural de Avisos - telas (HU-023)', () => {
       expect(porId(erroId).props.children).toBe(mensagem);
     });
 
-    it('não mostra erro ao sair de um campo vazio: só ao tocar em Publicar', async () => {
+    it('não mostra erro ao apagar um campo: só ao tocar em Publicar', async () => {
       await montar(<FormularioAvisoScreen />);
 
-      await renderer.act(async () => {
-        const campo = raiz.root.findAll((n: any) => n.props?.testID === 'aviso-titulo' && n.props.onBlur)[0];
-        campo?.props.onBlur?.();
-      });
+      await digitar('aviso-titulo', 'abc');
+      await digitar('aviso-titulo', '');
 
       expect(porId('aviso-titulo-erro').props.children).toBe('');
       expect(porId('aviso-descricao-erro').props.children).toBe('');
     });
 
-    it('trava o título em 150 e a descrição em 2000 e avisa que o texto passou do limite', async () => {
+    it('trava o título em 150 e a descrição em 2000 e pinta o contador de vermelho no limite', async () => {
       await montar(<FormularioAvisoScreen />);
+      expect(porId('aviso-titulo').props.maxLength).toBe(150);
+      expect(porId('aviso-descricao').props.maxLength).toBe(2000);
 
-      await digitar('aviso-titulo', 'a'.repeat(300)); // colado de uma vez
-      await digitar('aviso-descricao', 'b'.repeat(2500));
+      const corDoContador = (texto: string) =>
+        StyleSheet.flatten(raiz.root.findAll((n: any) => n.type === 'Text' && [].concat(n.props.children).join('') === texto)[0].props.style).color;
 
-      expect(porId('aviso-titulo').props.value).toHaveLength(150);
-      expect(porId('aviso-descricao').props.value).toHaveLength(2000);
-      expect(textos()).toContain('150/150');
-      expect(textos()).toContain('2000/2000');
-      expect(porId('aviso-titulo-erro').props.children).toBe('O título deve ter no máximo 150 caracteres.');
-      expect(porId('aviso-descricao-erro').props.children).toBe('A descrição deve ter no máximo 2000 caracteres.');
+      await digitar('aviso-titulo', 'a'.repeat(149));
+      expect(corDoContador('149/150')).not.toBe('#B00020');
 
-      // o aviso some assim que a pessoa apaga um pouco
-      await digitar('aviso-titulo', 'a'.repeat(140));
-      expect(porId('aviso-titulo-erro').props.children).toBe('');
+      await digitar('aviso-titulo', 'a'.repeat(150));
+      await digitar('aviso-descricao', 'b'.repeat(2000));
+      expect(corDoContador('150/150')).toBe('#B00020');
+      expect(corDoContador('2000/2000')).toBe('#B00020');
     });
 
     it('tira a quebra de linha do título (Enter vira espaço)', async () => {
@@ -223,7 +221,9 @@ describe('Mural de Avisos - telas (HU-023)', () => {
       expect(popup().message).toBe('Aviso publicado com sucesso');
 
       await renderer.act(async () => popup().onConfirm());
-      expect(mockReplace).toHaveBeenCalledWith('/(administrador)/avisos');
+      // volta para a lista que já está na pilha; um replace abriria o mural duas vezes
+      expect(mockBack).toHaveBeenCalledTimes(1);
+      expect(mockReplace).not.toHaveBeenCalled();
     });
 
     it('publica uma só vez quando o botão é tocado duas vezes seguidas', async () => {
@@ -254,7 +254,7 @@ describe('Mural de Avisos - telas (HU-023)', () => {
       expect(popup().type).toBe('error');
       expect(popup().title).toBe('Erro de Conexão');
       expect(porId('aviso-titulo').props.value).toBe('Título válido');
-      expect(mockReplace).not.toHaveBeenCalled();
+      expect(mockBack).not.toHaveBeenCalled();
     });
 
     it('pede confirmação ao voltar com texto não publicado', async () => {
@@ -264,6 +264,10 @@ describe('Mural de Avisos - telas (HU-023)', () => {
       await tocar('aviso-voltar');
 
       expect(popup().title).toBe('Sair desta tela?');
+      expect(mockBack).not.toHaveBeenCalled();
+
+      await renderer.act(async () => popup().onConfirm());
+      expect(mockBack).toHaveBeenCalledTimes(1); // um só toque em voltar depois, e já está no Início
       expect(mockReplace).not.toHaveBeenCalled();
     });
   });
@@ -294,7 +298,8 @@ describe('Mural de Avisos - telas (HU-023)', () => {
 
       expect(popup().title).toBe('Aviso não encontrado');
       await renderer.act(async () => popup().onConfirm());
-      expect(mockReplace).toHaveBeenCalledWith('/(administrador)/avisos');
+      expect(mockBack).toHaveBeenCalledTimes(1);
+      expect(mockReplace).not.toHaveBeenCalled();
     });
   });
 
