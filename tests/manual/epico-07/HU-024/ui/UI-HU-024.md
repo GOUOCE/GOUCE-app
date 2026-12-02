@@ -9,10 +9,10 @@
 | Camada | UI — celular ou web |
 | Tipo de teste | Funcional manual essencial, integração, estados do aparelho e tratamento de falha — baseado em risco |
 | Telas | Mural de Avisos e notificações do aplicativo do aluno (web e celular); tela de Consulta de Alocação aberta pelo toque; publicação de avisos pelo administrador. |
-| Base do planejamento | `feature/hu-024-mural-aluno-e-notificacoes` (commit `e15f398a`, [PR #383](https://github.com/GOUOCE/GOUCE-app/pull/383) fechado sem merge), 345 commits atrás da `develop` `1bc67d02`; **o módulo de avisos ainda não está na `develop`** |
+| Base | Implementação nova da HU-024 sobre a `develop` `e30e58834` (que já inclui a HU-023), branch `feat/hu-024-notificacoes-avisos`; substitui o [PR #383](https://github.com/GOUOCE/GOUCE-app/pull/383), que ficou defasado. Guia: [notificações push](../../../../../docs/notificacoes-push.md). |
 | Branch de planejamento | `test/planejamento-api-ui-hu-024`, com entrega para `develop` |
-| Revisão do planejamento | 25/11/2026 — requisitos 7.8 com as decisões do PO ([#539](https://github.com/GOUOCE/GOUCE-app/issues/539), sugestões ⭐), BDD do épico 07 e leitura do código das branches |
-| Ambiente | A preencher — navegador (versão web) ou celular, URL, SHA do build integrado (`develop` + branch de avisos), fuso America/Fortaleza |
+| Revisão do planejamento | 25/11/2026; revisado em 02/12/2026 para o build novo (requisitos 7.8 com as decisões do PO da [#539](https://github.com/GOUOCE/GOUCE-app/issues/539), BDD do épico 07) |
+| Ambiente | A preencher na execução — celular (Expo Go) ou navegador, URL, SHA do build, fuso America/Fortaleza. Preparado: API `http://10.10.219.76:8180`, web e Expo `http://10.10.219.76:8081`. No Expo Go e no navegador não há push nativo: o app usa a consulta à API e o alerta local. |
 | Total de casos | 10 |
 | Última execução | Não realizada |
 | Testador | Cauan Ricardo — execução manual; LLM — massa e conferência de API/banco |
@@ -27,40 +27,40 @@
 
 | ID | Descrição |
 | --- | --- |
-| PC-01 | Build integrado (`develop` + branches de avisos) com a migration renumerada. A **versão web** usa a notificação do navegador (com permissão e com o app aberto); o push real só pode ser verificado no **celular** com build nativo. Registrar URL, SHAs, navegador ou aparelho e versão do sistema. |
+| PC-01 | Build com a HU-023 e a HU-024 (migration `91_dispositivos_push`). A **versão web** e o **Expo Go** usam o alerta local alimentado pela consulta à API (com o app aberto); o push real (app fechado, aparelho offline) só pode ser verificado no **celular** com build de desenvolvimento, `projectId` do EAS e credenciais do Firebase ([guia](../../../../../docs/notificacoes-push.md)). Registrar URL, SHA, navegador ou aparelho e versão do sistema. |
 | PC-02 | Cauan executa a UI; a LLM prepara a massa (administrador, alunos aprovado, pendente, reprovado e com vínculo vencido, avisos e alocações) e confere API/banco depois de cada caso. |
 | PC-03 | Usar a massa da [suíte de API](../api/API-HU-024.md) e da [HU-023](../../HU-023/api/API-HU-023.md); para a alteração de alocação, reservas e distribuição de D+1 (HU-016 e HU-019). |
 | PC-04 | Para o CT-005 e o CT-006 é preciso poder colocar o aplicativo em segundo plano, fechá-lo e desligar a rede; guardar capturas da tela de bloqueio ou da central de notificações. |
-| PC-05 | Os esperados seguem requisitos 7.8, BDD e decisões do PO; os riscos de leitura do [guia da API](../api/README.md) não são defeitos reproduzidos. Toda a suíte está pendente. |
+| PC-05 | Os esperados seguem requisitos 7.8, BDD e decisões do PO. Casos que dependem de push nativo (005 e 006 completos) só se concluem em aparelho com build de desenvolvimento; no Expo Go ou na web registrar o que foi possível e o impedimento. A suíte de [API](../api/API-HU-024.md) é executada depois da UI. |
 
 ## Resumo da execução
 
-Executar na ordem e registrar cada variação, informando se foi na web ou no celular. A LLM publica os avisos, prepara os estados dos alunos e confere API e banco; os casos 004, 005 e 006 dependem de recursos que o código lido não tem e o 010 depende da sessão do app.
+Executar na ordem e registrar cada variação, informando se foi na web, no Expo Go ou em build nativo. A LLM publica os avisos, move o ônibus do aluno, prepara os estados dos alunos e confere API e banco.
 
 ### Seção A — Notificação com o aplicativo aberto
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU024-UI-001 | Solicitação de permissão de notificações | Aluno aprovado entrando no app pela primeira vez no navegador ou aparelho, sem permissão concedida. | O app pede a permissão de notificações ao entrar e guarda a resposta. | ⏳ PENDENTE | BDD: solicitação de permissão. Risco de leitura: o pedido é feito ao entrar na área do aluno, e uma falha da chamada nativa é tratada como permissão concedida. |
-| CT-HU024-UI-002 | Aviso publicado chega ao aluno com o aplicativo aberto | Aluno aprovado logado no Mural; o administrador publica “Manutenção na Rota Centro” em outra sessão. | A notificação aparece em poucos segundos, com o nome do app e o título do aviso, e o mural se atualiza sozinho. | ⏳ PENDENTE | BDD: aviso publicado; app aberto. Risco de leitura: consulta a cada 5 segundos; a primeira consulta só marca os avisos antigos como vistos. |
-| CT-HU024-UI-003 | Tocar na notificação abre o Mural de Avisos | Notificação de aviso recebida pelo aluno (CT-002), com o aplicativo em outra tela. | O toque abre o Mural de Avisos com o aviso visível. | ⏳ PENDENTE | AC-03. Risco de leitura: o app usa `router.push('/(aluno)/avisos')`; na `develop` o item Avisos da barra é outra tela (`(tabs)/avisos.tsx`). |
-| CT-HU024-UI-004 | Alteração de alocação: notificação e abertura da Consulta de Alocação | Aluno A alocado em D+1; a LLM confirma uma nova distribuição manual que muda o ônibus de A; A com o aplicativo aberto. | A recebe “Você foi realocado” com o ônibus novo e, ao tocar, abre a Consulta de Alocação com os dados atualizados. | ⏳ PENDENTE | AC-01, AC-03 e AC-06; decisão 4 do PO (⭐). Risco de leitura: nenhuma alteração dispara o evento e o toque sempre abre os avisos. Esperado falhar até existir; registrar, não aprovar. |
+| CT-HU024-UI-001 | Solicitação de permissão de notificações | Aluno aprovado entrando no app pela primeira vez no navegador ou aparelho, sem permissão concedida. | O app pede a permissão de notificações ao entrar e guarda a resposta. | ⏳ PENDENTE | BDD: solicitação de permissão. O pedido é feito uma vez, ao entrar na área do aluno; com a permissão já definida o app não pergunta de novo. Não aparece para pendente, reprovado e vínculo vencido. |
+| CT-HU024-UI-002 | Aviso publicado chega ao aluno com o aplicativo aberto | Aluno aprovado logado no Mural; o administrador publica “Manutenção na Rota Centro” em outra sessão. | A notificação aparece em poucos segundos (com push, na hora; sem push, em até cerca de 8 segundos), com o nome do app e o título do aviso, e o mural se atualiza sozinho. | ⏳ PENDENTE | BDD: aviso publicado; app aberto. A primeira consulta só marca os avisos antigos como vistos, sem alertar sobre o passado. |
+| CT-HU024-UI-003 | Tocar na notificação abre o Mural de Avisos | Notificação de aviso recebida pelo aluno (CT-002), com o aplicativo em outra tela. | O toque abre o Mural de Avisos com o aviso visível. | ⏳ PENDENTE | AC-03. O toque abre a aba Avisos (`/(aluno)/(tabs)/avisos`), a mesma do item da barra, sem empilhar uma segunda cópia. |
+| CT-HU024-UI-004 | Alteração de alocação: notificação e abertura da Consulta de Alocação | Aluno A alocado em D+1; a LLM confirma uma nova distribuição manual que muda o ônibus de A; A com o aplicativo aberto. | A recebe “Você foi realocado” com o ônibus novo e, ao tocar, abre a Consulta de Alocação com os dados atualizados. | ⏳ PENDENTE | AC-01, AC-03 e AC-06; decisão 4 do PO (⭐). O toque abre a Consulta de Alocação do dia (`agendamento-detalhes`), e não o Mural. A primeira distribuição não notifica; só quem já tinha lugar e mudou de ônibus ou de rota. |
 
 ### Seção B — Situações do aparelho
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU024-UI-005 | Aplicativo fechado ou em segundo plano | Aluno aprovado com permissão concedida; app em segundo plano e depois fechado; aviso publicado pelo administrador. | A notificação aparece na tela mesmo com o app fechado ou em segundo plano. | ⏳ PENDENTE | AC-02. Risco de leitura: sem push nativo a notificação só nasce com o app aberto; no navegador, com a aba fechada nada chega. Esperado falhar; registrar, não aprovar. Exige celular. |
-| CT-HU024-UI-006 | Aparelho offline: entrega depois da volta da conexão | Aluno aprovado; rede desligada; dois avisos publicados; rede religada. | As notificações retidas são entregues quando a conexão volta, sem perder nem repetir. | ⏳ PENDENTE | FA-001 e RNF-014. Risco de leitura: não há serviço que retenha a mensagem; quem entrega é a consulta a cada 5 segundos, que traz no máximo 5 eventos por vez. |
-| CT-HU024-UI-007 | Permissão de notificações desativada | Aluno aprovado com a permissão de notificações negada no navegador ou no sistema; aviso publicado. | Nenhuma notificação é exibida; o aluno vê o aviso ao abrir o Mural. | ⏳ PENDENTE | FA-002. Risco de leitura: a permissão negada ou uma falha ao consultá-la podem ser tratadas como concedida, gerando pedidos repetidos ou erro. |
+| CT-HU024-UI-005 | Aplicativo fechado ou em segundo plano | Aluno aprovado com permissão concedida; app em segundo plano e depois fechado; aviso publicado pelo administrador. | A notificação aparece na tela mesmo com o app fechado ou em segundo plano. | ⏳ PENDENTE | AC-02. Exige celular com build de desenvolvimento e credenciais do Firebase. No Expo Go e na web não há push nativo: com o app ou a aba fechados nada chega, e isso deve ser registrado como impedimento do ambiente, não como falha do produto. |
+| CT-HU024-UI-006 | Aparelho offline: entrega depois da volta da conexão | Aluno aprovado; rede desligada; dois avisos publicados; rede religada. | As notificações retidas são entregues quando a conexão volta, sem perder nem repetir. | ⏳ PENDENTE | FA-001 e RNF-014. Com push, quem retém é o Firebase ou o APNs (`ttl`). Sem push (Expo Go e web), ao religar a rede o app busca o que perdeu (até 50 eventos, só das últimas 24 horas), sem repetir. |
+| CT-HU024-UI-007 | Permissão de notificações desativada | Aluno aprovado com a permissão de notificações negada no navegador ou no sistema; aviso publicado. | Nenhuma notificação é exibida; o aluno vê o aviso ao abrir o Mural. | ⏳ PENDENTE | FA-002. Com a permissão negada o app não pede de novo, não registra aparelho, não consulta nem mostra alerta; o aviso aparece ao abrir o Mural. |
 
 ### Seção C — Destinatários e repetições
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU024-UI-008 | Quem recebe a notificação: aprovado, pendente, reprovado e vínculo vencido | Quatro alunos (aprovado com vínculo válido, pendente, reprovado e com vínculo vencido) e o representante; aviso publicado. | Só o aluno aprovado com vínculo válido recebe a notificação. | ⏳ PENDENTE | Decisão 6 do PO (⭐). Risco de leitura: o app só deixa de monitorar o status “pendente”; reprovado e vencido continuam consultando. Esperado falhar nesses estados. |
-| CT-HU024-UI-009 | Rajada de avisos, duplicidade e troca de conta | Sete avisos publicados em menos de 5 segundos; aluno A com o app aberto; aviso editado/inativado depois (se existir); logout de A e login de B no mesmo aparelho. | Todos os avisos aparecem no mural e notificam uma vez; trocar de conta não repete nem esconde notificações. | ⏳ PENDENTE | Risco de leitura: o cliente pede `limite=5` e move o cursor para o maior id, então numa rajada os intermediários podem se perder; os ids já notificados ficam em memória do layout. Decisão 7: edição e inativação não notificam. |
-| CT-HU024-UI-010 | Consulta contínua: sessão expirada e várias abas ou aparelhos | Aluno A com o app aberto cuja sessão expira (token vencido ou invalidado); o mesmo aluno em duas abas do navegador e, se possível, em dois aparelhos; aviso publicado. | Sessão expirada é renovada ou leva ao login, sem as notificações pararem em silêncio; cada aviso notifica uma vez por aparelho. | ⏳ PENDENTE | Risco de leitura: o monitoramento consulta a cada 5 segundos e engole qualquer erro, inclusive 401; a duplicidade na web depende só da `tag` da notificação do navegador. |
+| CT-HU024-UI-008 | Quem recebe a notificação: aprovado, pendente, reprovado e vínculo vencido | Quatro alunos (aprovado com vínculo válido, pendente, reprovado e com vínculo vencido) e o representante; aviso publicado. | Só o aluno aprovado com vínculo válido recebe a notificação. | ⏳ PENDENTE | Decisão 6 do PO (⭐). Pendente, reprovado e vínculo vencido não ativam as notificações e a API recusa (403) o registro e a consulta; o servidor também não envia push a eles. |
+| CT-HU024-UI-009 | Rajada de avisos, duplicidade e troca de conta | Sete avisos publicados em menos de 5 segundos; aluno A com o app aberto; aviso editado/inativado depois (se existir); logout de A e login de B no mesmo aparelho. | Todos os avisos aparecem no mural e notificam uma vez; trocar de conta não repete nem esconde notificações. | ⏳ PENDENTE | O app pede até 50 eventos por consulta e guarda o cursor por aluno; com push cada aviso gera uma mensagem. Decisão 7: edição e inativação não notificam. No logout o aparelho é removido da conta. |
+| CT-HU024-UI-010 | Consulta contínua: sessão expirada e várias abas ou aparelhos | Aluno A com o app aberto cuja sessão expira (token vencido ou invalidado); o mesmo aluno em duas abas do navegador e, se possível, em dois aparelhos; aviso publicado. | Sessão expirada é renovada ou leva ao login, sem as notificações pararem em silêncio; cada aviso notifica uma vez por aparelho. | ⏳ PENDENTE | A consulta usa o mesmo mecanismo de renovação de sessão do resto do app; erros passageiros são tentados de novo na volta seguinte. Na web a duplicidade entre abas é contida pela `tag` da notificação do navegador. |
 
 ## Detalhamento dos casos
 
@@ -107,7 +107,7 @@ Executar na ordem e registrar cada variação, informando se foi na web ou no ce
 
 **Resultado esperado**
 
-- Notificação com “GOUOCE • título” e a mensagem do aviso em até cerca de 5 segundos.
+- Notificação com “GOUOCE • título” e a mensagem do aviso em até cerca de 8 segundos (sem push) ou na hora (com push).
 - O aviso aparece no mural sem recarregar a tela.
 - Avisos publicados antes de entrar não geram notificação.
 
@@ -346,11 +346,11 @@ Executar na ordem e registrar cada variação, informando se foi na web ou no ce
 
 | Caso | Defeito ou dependência | Issue |
 | --- | --- | --- |
-| — | Nenhuma execução realizada. Os riscos de leitura estão no [guia de execução da API](../api/README.md) e não são defeitos reproduzidos. | — |
+| — | Nenhuma execução de UI realizada ainda. | — |
 
 ## Observações gerais
 
 - Os casos de celular (005, 006, parte do 003 e do 007) exigem aparelho físico; na web, registrar que o resultado vale só para a notificação do navegador.
-- As lacunas conhecidas (push nativo, gatilho de realocação, abertura na tela correta, filtro de destinatários) vêm da decisão do PO na #539 e ficam como casos que tendem a falhar.
+- As lacunas da decisão do PO na #539 (push nativo, gatilho de realocação, abertura na tela correta e filtro de destinatários) foram implementadas neste build; o que depende de aparelho físico com credenciais do Firebase está no [guia](../../../../../docs/notificacoes-push.md).
 - Referências: [requisitos, seção 7.8](../../../../../docs/requisitos.md), [BDD do épico 07](../../../../../bdd/features/epico-07/README.md) e as [decisões do PO na #539](https://github.com/GOUOCE/GOUCE-app/issues/539).
 - Nenhum caso foi executado nesta entrega; a leitura do código não aprova caso.
