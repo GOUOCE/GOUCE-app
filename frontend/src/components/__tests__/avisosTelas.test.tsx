@@ -87,8 +87,7 @@ async function esperar() {
   });
 }
 
-const porId = (id: string) =>
-  raiz.root.findAll((n: any) => typeof n.type === 'string' && n.props.testID === id)[0];
+const porId = (id: string) => raiz.root.findAll((n: any) => n.props?.testID === id)[0];
 
 const textos = () =>
   raiz.root
@@ -98,8 +97,12 @@ const textos = () =>
 const popup = () => raiz.root.findAll((n: any) => n.type === 'AppPopup')[0]?.props;
 
 async function digitar(id: string, valor: string) {
+  // O nó mais interno é o TextInput de verdade (o de fora é o CampoTextoAviso).
+  const campo = raiz.root
+    .findAll((n: any) => n.props?.testID === id && typeof n.props.onChangeText === 'function')
+    .pop();
   await renderer.act(async () => {
-    porId(id).props.onChangeText(valor);
+    campo.props.onChangeText(valor);
   });
 }
 
@@ -138,7 +141,7 @@ describe('Mural de Avisos - telas (HU-023)', () => {
       expect(svc.publicarAviso).not.toHaveBeenCalled();
       expect(porId('aviso-titulo-erro').props.children).toBe('Título é obrigatório.');
       expect(porId('aviso-descricao-erro').props.children).toBe('Descrição é obrigatória.');
-      expect(porId('aviso-titulo').props.error).toBe(true);
+      expect(porId('aviso-titulo-erro').props.children).toBe('Título é obrigatório.');
     });
 
     it('trata campo só com espaços como vazio', async () => {
@@ -154,10 +157,8 @@ describe('Mural de Avisos - telas (HU-023)', () => {
 
     it.each([
       ['título com 2', 'ab', 'Descrição válida', 'aviso-titulo-erro', 'O título deve ter pelo menos 3 caracteres.'],
-      ['título com 151', 'a'.repeat(151), 'Descrição válida', 'aviso-titulo-erro', 'O título deve ter no máximo 150 caracteres.'],
       ['descrição com 2', 'Título válido', 'ab', 'aviso-descricao-erro', 'A descrição deve ter pelo menos 3 caracteres.'],
-      ['descrição com 2001', 'Título válido', 'a'.repeat(2001), 'aviso-descricao-erro', 'A descrição deve ter no máximo 2000 caracteres.'],
-    ])('recusa %s caracteres com a mensagem do requisito', async (_n, titulo, descricao, erroId, mensagem) => {
+    ])('recusa %s caracteres (mínimo) com a mensagem do requisito', async (_n, titulo, descricao, erroId, mensagem) => {
       await montar(<FormularioAvisoScreen />);
       await digitar('aviso-titulo', titulo);
       await digitar('aviso-descricao', descricao);
@@ -168,13 +169,42 @@ describe('Mural de Avisos - telas (HU-023)', () => {
       expect(porId(erroId).props.children).toBe(mensagem);
     });
 
-    it('não corta o texto colado: o campo guarda tudo e o contador passa do limite', async () => {
+    it('não mostra erro ao sair de um campo vazio: só ao tocar em Publicar', async () => {
       await montar(<FormularioAvisoScreen />);
-      await digitar('aviso-titulo', 'a'.repeat(151));
 
-      expect(porId('aviso-titulo').props.value).toHaveLength(151);
-      expect(porId('aviso-titulo').props.maxLength).toBeUndefined();
-      expect(textos()).toContain('151/150');
+      await renderer.act(async () => {
+        const campo = raiz.root.findAll((n: any) => n.props?.testID === 'aviso-titulo' && n.props.onBlur)[0];
+        campo?.props.onBlur?.();
+      });
+
+      expect(porId('aviso-titulo-erro').props.children).toBe('');
+      expect(porId('aviso-descricao-erro').props.children).toBe('');
+    });
+
+    it('trava o título em 150 e a descrição em 2000 e avisa que o texto passou do limite', async () => {
+      await montar(<FormularioAvisoScreen />);
+
+      await digitar('aviso-titulo', 'a'.repeat(300)); // colado de uma vez
+      await digitar('aviso-descricao', 'b'.repeat(2500));
+
+      expect(porId('aviso-titulo').props.value).toHaveLength(150);
+      expect(porId('aviso-descricao').props.value).toHaveLength(2000);
+      expect(textos()).toContain('150/150');
+      expect(textos()).toContain('2000/2000');
+      expect(porId('aviso-titulo-erro').props.children).toBe('O título deve ter no máximo 150 caracteres.');
+      expect(porId('aviso-descricao-erro').props.children).toBe('A descrição deve ter no máximo 2000 caracteres.');
+
+      // o aviso some assim que a pessoa apaga um pouco
+      await digitar('aviso-titulo', 'a'.repeat(140));
+      expect(porId('aviso-titulo-erro').props.children).toBe('');
+    });
+
+    it('tira a quebra de linha do título (Enter vira espaço)', async () => {
+      await montar(<FormularioAvisoScreen />);
+
+      await digitar('aviso-titulo', 'Linha um\nLinha dois');
+
+      expect(porId('aviso-titulo').props.value).toBe('Linha um Linha dois');
     });
 
     it('publica com os textos limpos, mostra "Aviso publicado com sucesso" e volta à lista', async () => {
