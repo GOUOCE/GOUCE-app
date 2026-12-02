@@ -49,7 +49,9 @@
           }
         }
       ],
-      "expo-splash-screen"
+      "expo-splash-screen",
+      "expo-font",
+      "expo-status-bar"
     ],
     "scheme": "gouoce-app",
     "extra": {
