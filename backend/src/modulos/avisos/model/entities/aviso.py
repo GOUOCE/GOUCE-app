@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, text
 
 from src.shared.infrastructure.db import Base
 
@@ -26,6 +26,9 @@ class AvisoORM(Base):
         server_default=text("CURRENT_TIMESTAMP"),
         index=True,
     )
+    # Inativar é soft delete: o registro fica no banco e sai do mural (AC-05).
+    ativo = Column(Boolean, nullable=False, default=True, server_default=text("true"), index=True)
+    data_atualizacao = Column(DateTime(timezone=True), nullable=True)
 
 
 class NotificacaoORM(Base):

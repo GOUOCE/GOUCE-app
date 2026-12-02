@@ -66,9 +66,9 @@ O PO não respondeu a tempo; seguimos as sugestões ⭐ da issue #539 como regra
 - **Destinatários (item 6):** todos os alunos com cadastro aprovado e vínculo válido; cadastro pendente ou reprovado não recebe.
 - **Edição e inativação (item 7):** não geram nova notificação; só a publicação notifica.
 
-**Decididas e ainda não implementadas** (o épico ainda não está na `develop`; existe um começo nas branches `feature/hu-023-publicacao-de-avisos`, PR #382, e `feature/hu-024-mural-aluno-e-notificacoes`, PR #383, sem merge):
+**Implementadas na HU-023 (migration `90_avisos_situacao`):** edição (`PATCH /avisos/{id}`) e inativação com soft delete (`DELETE /avisos/{id}`, coluna `ativo`), com auditoria `CRIAR`, `EDITAR` e `INATIVAR` (RNF-013); o aviso inativado sai do mural e das notificações, e editar ou inativar não gera nova notificação. A tela "Mural de Avisos" do administrador (lista, busca, novo, editar e inativar) e o mural do aluno foram refeitos sobre a `develop`.
 
-- **Edição e inativação (item 1, HU-023, AC-04, AC-05 e FA-002):** a API só publica e lista (não há `PATCH` nem `DELETE`) e a tabela `aviso` não tem coluna de situação.
-- **Auditoria (item 2, RNF-013):** a publicação não grava log de auditoria.
+**Decididas e ainda não implementadas** (HU-024; existe um começo na branch `feature/hu-024-mural-aluno-e-notificacoes`, PR #383, sem merge):
+
 - **Push nativo (item 3, HU-024, AC-02, AC-04, FA-001 e RNF-014):** não há Firebase nem APNs; o aplicativo consulta a API a cada 5 segundos e só notifica com o app aberto.
 - **Alteração de alocação (item 4, HU-024, AC-01, AC-03, AC-06 e RN-009):** o serviço tem a mensagem de realocação, mas nenhuma alteração de alocação a dispara, e o toque sempre abre "Avisos" em vez da Consulta de Alocação.
