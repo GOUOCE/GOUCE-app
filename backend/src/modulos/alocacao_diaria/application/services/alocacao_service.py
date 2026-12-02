@@ -590,7 +590,7 @@ class AlocacaoService:
         eventos = []
         for aluno_id, trechos in por_aluno.items():
             frases = [
-                f"{'Ida' if turno == 'ida' else 'Volta'}: ônibus {onibus}, {rotas.get(rota, 'rota ' + str(rota))}."
+                f"{'Ida' if turno == 'ida' else 'Volta'}: ônibus {onibus}, rota {rotas.get(rota, rota)}."
                 for turno, (onibus, rota) in trechos
             ]
             mensagem = (

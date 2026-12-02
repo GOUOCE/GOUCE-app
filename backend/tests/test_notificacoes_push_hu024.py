@@ -668,7 +668,7 @@ class GatilhoDeRealocacaoTest(unittest.TestCase):
         self.assertEqual(eventos[0].data_referencia, self.DIA)
         self.assertEqual(
             eventos[0].mensagem,
-            "Sua viagem de 17/11/2026 foi alterada. Ida: ônibus XYZ9K87, Rota Bairro. Toque para ver os detalhes.",
+            "Sua viagem de 17/11/2026 foi alterada. Ida: ônibus XYZ9K87, rota Rota Bairro. Toque para ver os detalhes.",
         )
 
     def test_mudar_so_o_onibus_na_mesma_rota_tambem_notifica(self):
@@ -689,8 +689,8 @@ class GatilhoDeRealocacaoTest(unittest.TestCase):
 
         eventos = self._eventos()
         self.assertEqual(len(eventos), 1)
-        self.assertIn("Ida: ônibus XYZ9K87, Rota Bairro.", eventos[0].mensagem)
-        self.assertIn("Volta: ônibus XYZ9K87, Rota Bairro.", eventos[0].mensagem)
+        self.assertIn("Ida: ônibus XYZ9K87, rota Rota Bairro.", eventos[0].mensagem)
+        self.assertIn("Volta: ônibus XYZ9K87, rota Rota Bairro.", eventos[0].mensagem)
 
     def test_aluno_que_nao_tinha_lugar_antes_nao_e_notificado_como_realocado(self):
         self._confirmar([self._linha(1, "ABC1D23", [1])])
