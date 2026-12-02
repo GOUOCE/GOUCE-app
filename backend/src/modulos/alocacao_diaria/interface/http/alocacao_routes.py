@@ -2,7 +2,7 @@ import re
 from datetime import date
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,10 @@ from src.modulos.alocacao_diaria.application.services.lista_embarque_service imp
 )
 from src.modulos.alocacao_diaria.application.services.minha_viagem_service import (
     MinhaViagemService,
+)
+from src.modulos.avisos.infrastructure.services.push_dispatcher import (
+    PushDispatcher,
+    get_dispatcher,
 )
 from src.shared.auth.dependencies import require_roles, verify_student_standard_access
 from src.shared.enums.cargo_enum import CargoEnum
@@ -119,14 +123,20 @@ def visualizar_distribuicao(
 @router.post("/distribuicao", status_code=201)
 def persistir_distribuicao(
     payload: DistribuicaoRequestDTO,
+    background_tasks: BackgroundTasks,
     service: Annotated[AlocacaoService, Depends(_service)],
+    dispatcher: Annotated[PushDispatcher, Depends(get_dispatcher)],
     current_user: dict = Depends(admin_required),
 ):
     try:
         usuario_id = current_user.get("current_user_id") or current_user.get("sub")
-        return service.persist(payload, usuario_executor_id=int(usuario_id))
+        resultado = service.persist(payload, usuario_executor_id=int(usuario_id))
     except DistribuicaoError as error:
         return _error(error)
+    # HU-024: avisa, depois da resposta, só os alunos cujo ônibus ou rota mudou.
+    for notificacao_id in service.notificacoes_realocacao:
+        background_tasks.add_task(dispatcher.enviar, notificacao_id)
+    return resultado
 
 
 # ---------------------------------------------------------------------------

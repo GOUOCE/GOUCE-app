@@ -4,10 +4,16 @@ Antes os eventos ficavam numa fila em memória do processo (perdida no reinício
 em cada processo) e o cursor misturava ids de aviso e de realocação. Agora cada evento é uma
 linha de `notificacao`, com `id` único e crescente para todos os tipos.
 """
+from datetime import date, datetime, timezone
+
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from src.modulos.avisos.model.entities.aviso import AvisoORM, NotificacaoORM
+from src.modulos.avisos.model.entities.aviso import (
+    AvisoORM,
+    DispositivoPushORM,
+    NotificacaoORM,
+)
 
 APP_NOME_NOTIFICACAO = "GOUOCE"
 TIPO_AVISO = "aviso"
@@ -38,20 +44,69 @@ class NotificacaoPushService:
         aluno_id: int,
         numero_onibus: str,
         titulo: str = "Você foi realocado",
+        data_referencia: date | None = None,
+        mensagem: str | None = None,
     ) -> NotificacaoORM:
         """Cria o evento de realocação, visível só para o aluno afetado."""
+        if mensagem is None:
+            mensagem = (
+                f"Seu ônibus para {self._dia(data_referencia)} agora é o ônibus "
+                f"{numero_onibus.strip()}. Toque para ver os detalhes."
+            )
         evento = NotificacaoORM(
             tipo=TIPO_REALOCACAO,
             aviso_id=None,
             destinatario_id=aluno_id,
             titulo=titulo.strip() or "Você foi realocado",
-            mensagem=(
-                f"Seu ônibus para hoje é o ônibus {numero_onibus.strip()}. "
-                "Toque para ver os detalhes."
-            ),
+            mensagem=mensagem,
+            data_referencia=data_referencia,
         )
         self.session.add(evento)
         return evento
+
+    @staticmethod
+    def _dia(data: date | None) -> str:
+        return data.strftime("%d/%m/%Y") if data else "o dia"
+
+    def registrar_dispositivo(self, usuario_id: int, token: str, plataforma: str) -> DispositivoPushORM:
+        """Registra o aparelho do aluno; se o token já existe, passa a valer para esta conta."""
+        agora = datetime.now(timezone.utc)
+        dispositivo = (
+            self.session.query(DispositivoPushORM)
+            .filter(DispositivoPushORM.token == token)
+            .first()
+        )
+        if dispositivo is None:
+            dispositivo = DispositivoPushORM(
+                usuario_id=usuario_id, token=token, plataforma=plataforma, ativo=True
+            )
+            self.session.add(dispositivo)
+        else:
+            dispositivo.usuario_id = usuario_id
+            dispositivo.plataforma = plataforma
+            dispositivo.ativo = True
+            dispositivo.data_atualizacao = agora
+        self.session.commit()
+        self.session.refresh(dispositivo)
+        return dispositivo
+
+    def remover_dispositivo(self, usuario_id: int, token: str) -> bool:
+        """Desativa o aparelho da conta (logout). Devolve `False` se ele não estava ativo."""
+        dispositivo = (
+            self.session.query(DispositivoPushORM)
+            .filter(
+                DispositivoPushORM.token == token,
+                DispositivoPushORM.usuario_id == usuario_id,
+                DispositivoPushORM.ativo.is_(True),
+            )
+            .first()
+        )
+        if dispositivo is None:
+            return False
+        dispositivo.ativo = False
+        dispositivo.data_atualizacao = datetime.now(timezone.utc)
+        self.session.commit()
+        return True
 
     def listar_para_aluno(
         self,
@@ -93,5 +148,6 @@ class NotificacaoPushService:
             "titulo": evento.titulo,
             "mensagem": evento.mensagem,
             "aviso_id": evento.aviso_id,
+            "data_referencia": evento.data_referencia,
             "data_criacao": evento.data_criacao,
         }

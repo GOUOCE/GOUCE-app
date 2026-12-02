@@ -1,5 +1,6 @@
 import re
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 TITULO_MIN, TITULO_MAX = 3, 150
@@ -109,5 +110,38 @@ class NotificacaoAvisoResponseDTO(BaseModel):
     titulo: str
     mensagem: str
     aviso_id: int | None = None
+    data_referencia: date | None = None
     data_criacao: datetime
 
+
+# Token do Expo Push (entrega por FCM ou APNs): ExponentPushToken[...] ou ExpoPushToken[...].
+TOKEN_PUSH_PADRAO = r"^Expo(nent)?PushToken\[[^\[\]\s]{8,200}\]$"
+
+
+class RegistrarDispositivoDTO(BaseModel):
+    """Aparelho do aluno que passa a receber as notificações push (HU-024)."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    token: str = Field(pattern=TOKEN_PUSH_PADRAO, max_length=255)
+    plataforma: Literal["android", "ios"]
+
+
+class RemoverDispositivoDTO(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    token: str = Field(pattern=TOKEN_PUSH_PADRAO, max_length=255)
+
+
+class DispositivoResponseDTO(BaseModel):
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+    id: int
+    plataforma: str
+    ativo: bool
+
+
+class OperacaoDispositivoResponseDTO(BaseModel):
+    success: bool = True
+    message: str
+    data: DispositivoResponseDTO | None = None

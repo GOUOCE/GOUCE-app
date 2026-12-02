@@ -26,6 +26,7 @@ from src.modulos.avisos.infrastructure.repositories.aviso_repository import (
 from src.modulos.avisos.infrastructure.services.notificacao_push_service import (
     NotificacaoPushService,
 )
+from src.modulos.avisos.infrastructure.services.push_dispatcher import get_dispatcher
 from src.modulos.avisos.interface.http import aviso_routes
 from src.modulos.avisos.model.entities.aviso import AvisoORM, NotificacaoORM
 from src.modulos.usuarios.model.entities.usuario import UsuarioORM
@@ -33,6 +34,20 @@ from src.shared.auth.dependencies import get_current_user
 from src.shared.enums.cargo_enum import CargoEnum
 from src.shared.infrastructure.audit_model import LogAuditoriaORM
 from src.shared.infrastructure.db import Base
+
+
+class DispatcherFalso:
+    """Guarda os envios pedidos, sem falar com o serviço de mensageria."""
+
+    def __init__(self):
+        self.avisos: list[int] = []
+        self.notificacoes: list[int] = []
+
+    def enviar_do_aviso(self, aviso_id: int):
+        self.avisos.append(aviso_id)
+
+    def enviar(self, notificacao_id: int):
+        self.notificacoes.append(notificacao_id)
 
 
 class ASGIResponse:
@@ -358,6 +373,8 @@ class AvisoRoutesTest(unittest.IsolatedAsyncioTestCase):
             lambda: self.use_case
         )
         self.app.dependency_overrides[get_current_user] = self._admin_context
+        self.dispatcher = DispatcherFalso()
+        self.app.dependency_overrides[get_dispatcher] = lambda: self.dispatcher
 
     def tearDown(self):
         self.app.dependency_overrides.clear()
