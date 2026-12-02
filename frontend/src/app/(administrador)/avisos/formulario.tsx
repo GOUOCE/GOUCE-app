@@ -141,7 +141,8 @@ export default function FormularioAvisoScreen() {
       } else {
         await avisoService.publicarAviso(dados);
       }
-      reset({ titulo: '', descricao: '' }); // nada fica pendente: sair não pede confirmação
+      // Não limpa os campos: o formulário é fechado em seguida, e limpá-los fazia a tela sair
+      // deslizando em branco. Um novo aviso sempre abre um formulário novo e vazio.
       showPopup({
         type: 'success',
         title: 'Mural de Avisos',

@@ -225,6 +225,8 @@ describe('Mural de Avisos - telas (HU-023)', () => {
       expect(popup().visible).toBe(true);
       expect(popup().message).toBe('Aviso publicado com sucesso');
 
+      // o texto continua na tela até ela fechar: limpar antes fazia o formulário piscar vazio
+      expect(porId('aviso-titulo').props.value).toBe('  Alteração no horário  ');
       await renderer.act(async () => popup().onConfirm());
       // volta para a lista que já está na pilha; um replace abriria o mural duas vezes
       expect(mockBack).toHaveBeenCalledTimes(1);
@@ -295,6 +297,21 @@ describe('Mural de Avisos - telas (HU-023)', () => {
         descricao: 'A saída de amanhã será às 07:00.',
       });
       expect(popup().message).toBe('Aviso atualizado com sucesso');
+    });
+
+    it('pede confirmação ao sair da edição com alteração não salva, e não pede sem alteração', async () => {
+      await montar(<FormularioAvisoScreen />);
+
+      await tocar('aviso-voltar'); // sem mexer em nada: sai direto
+      expect(popup().visible).toBe(false);
+      expect(mockBack).toHaveBeenCalledTimes(1);
+
+      mockBack.mockClear();
+      await digitar('aviso-descricao', 'Texto alterado e ainda não salvo.');
+      await tocar('aviso-voltar');
+
+      expect(popup().title).toBe('Sair desta tela?');
+      expect(mockBack).not.toHaveBeenCalled();
     });
 
     it('avisa quando o aviso já foi inativado e volta para a lista', async () => {
