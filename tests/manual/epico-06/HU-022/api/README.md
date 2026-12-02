@@ -1,6 +1,6 @@
 # Como executar os testes manuais de API — HU-022
 
-Execução pela **LLM**, com revisão de **Cauan Ricardo**. No reteste de **30/11/2026**, os [11 casos de API](API-HU-022.md) foram repetidos: **7 passaram, nenhuma falha e 4 ficaram parciais**. A execução inicial registrou 6 aprovados, 1 falha e 4 parciais. Os [10 casos de UI](../ui/UI-HU-022.md) continuam pendentes de execução manual por Cauan.
+Execução pela **LLM**, com revisão de **Cauan Ricardo**. No reteste de **30/11/2026**, os [11 casos de API](API-HU-022.md) foram repetidos: **7 passaram, nenhuma falha e 4 ficaram parciais**. A execução inicial registrou 6 aprovados, 1 falha e 4 parciais. Os [10 casos de UI](../ui/UI-HU-022.md) foram executados manualmente por Cauan Ricardo em 01–02/12/2026 (2 aprovados, 4 falharam, 3 parciais e 1 parcial/bloqueado; issues #593–#597).
 
 ## Base e fontes
 
@@ -114,7 +114,7 @@ Issues classificadas como API/Back/HU-022/Não bloqueante e atribuídas a `jovir
 
 Parciais explícitas: atribuição única versus múltipla de reserva mista por faculdade/bairro (003/006); contar escala futura como dia trabalhado (007); motoristas zerados mantidos em relatório sem dados (009, conflito entre esperados dos CT-007/009). Mensagem e números sem dados foram atendidos; a lista não foi classificada como defeito presumido. Os quatro casos não receberam aprovação integral.
 
-Histórico preservado após inativar P2, IFCE, Campo Velho e M2. Bairro com dependência retornou 409; a fixture PC-008 permitiu cobrir o estado inativo. IFCE foi reativada por fixture SQL. Todos os cadastros, nomes, siglas e campus foram restaurados e conferidos ao fim; o período principal voltou a 19/6/4/9 por HTTP/SQL. A escala futura de controle e as massas históricas permanecem apenas no banco isolado. Scripts, segredos e arquivos temporários ficaram fora do Git. Os 10 casos de UI continuam pendentes; a HU-021 tem entrega própria no PR #572.
+Histórico preservado após inativar P2, IFCE, Campo Velho e M2. Bairro com dependência retornou 409; a fixture PC-008 permitiu cobrir o estado inativo. IFCE foi reativada por fixture SQL. Todos os cadastros, nomes, siglas e campus foram restaurados e conferidos ao fim; o período principal voltou a 19/6/4/9 por HTTP/SQL. A escala futura de controle e as massas históricas permanecem apenas no banco isolado. Scripts, segredos e arquivos temporários ficaram fora do Git. Os 10 casos de UI foram executados em 01–02/12/2026 ([UI-HU-022.md](../ui/UI-HU-022.md)); a HU-021 tem entrega própria no PR #572.
 
 ## Reteste das correções — 30/11/2026
 
