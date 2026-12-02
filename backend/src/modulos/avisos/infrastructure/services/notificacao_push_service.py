@@ -7,7 +7,7 @@ linha de `notificacao`, com `id` único e crescente para todos os tipos.
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from src.modulos.avisos.model.entities.aviso import NotificacaoORM
+from src.modulos.avisos.model.entities.aviso import AvisoORM, NotificacaoORM
 
 APP_NOME_NOTIFICACAO = "GOUOCE"
 TIPO_AVISO = "aviso"
@@ -64,6 +64,15 @@ class NotificacaoPushService:
             or_(
                 NotificacaoORM.destinatario_id.is_(None),
                 NotificacaoORM.destinatario_id == aluno_id,
+            )
+        )
+        # Aviso inativado deixa de ser entregue (AC-05); realocações não têm aviso.
+        query = query.filter(
+            or_(
+                NotificacaoORM.aviso_id.is_(None),
+                NotificacaoORM.aviso_id.in_(
+                    self.session.query(AvisoORM.id).filter(AvisoORM.ativo.is_(True))
+                ),
             )
         )
         if apos_id is not None:

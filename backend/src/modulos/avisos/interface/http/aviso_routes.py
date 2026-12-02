@@ -8,12 +8,14 @@ from fastapi.routing import APIRoute
 from sqlalchemy.orm import Session
 
 from src.modulos.avisos.application.dtos.aviso_dto import (
+    AtualizarAvisoDTO,
     AvisoResponseDTO,
     CriarAvisoDTO,
     NotificacaoAvisoResponseDTO,
     OperacaoAvisoResponseDTO,
 )
 from src.modulos.avisos.application.use_cases.gerenciar_avisos_use_case import (
+    AvisoNaoEncontradoError,
     AvisoValidationError,
     GerenciarAvisosUseCase,
 )
@@ -119,6 +121,8 @@ class AvisoValidationRoute(APIRoute):
                     "Requisição inválida",
                     [{"field": error.field, "message": str(error)}],
                 )
+            except AvisoNaoEncontradoError as error:
+                return _error_response(404, "RESOURCE_NOT_FOUND", str(error))
             except HTTPException as error:
                 code_by_status = {
                     400: "VALIDATION_ERROR",
@@ -197,6 +201,36 @@ async def publicar_aviso(
         autor_id=int(current_user["current_user_id"]),
     )
     return {
-        "message": "Aviso publicado com sucesso.",
+        "message": "Aviso publicado com sucesso",
         "data": resultado,
     }
+
+
+@router.patch("/{aviso_id}", response_model=OperacaoAvisoResponseDTO)
+async def atualizar_aviso(
+    aviso_id: int,
+    dados: AtualizarAvisoDTO,
+    use_case: GerenciarAvisosUseCase = Depends(get_use_case),
+    current_user: dict = Depends(require_roles(CargoEnum.ADMINISTRADOR.value)),
+):
+    resultado = use_case.atualizar(
+        aviso_id=aviso_id,
+        usuario_id=int(current_user["current_user_id"]),
+        titulo=dados.titulo,
+        descricao=dados.descricao,
+    )
+    return {"message": "Aviso atualizado com sucesso", "data": resultado}
+
+
+@router.delete("/{aviso_id}", response_model=OperacaoAvisoResponseDTO)
+async def inativar_aviso(
+    aviso_id: int,
+    use_case: GerenciarAvisosUseCase = Depends(get_use_case),
+    current_user: dict = Depends(require_roles(CargoEnum.ADMINISTRADOR.value)),
+):
+    """Soft delete: o aviso fica no banco como inativo e sai do mural."""
+    resultado = use_case.inativar(
+        aviso_id=aviso_id,
+        usuario_id=int(current_user["current_user_id"]),
+    )
+    return {"message": "Aviso inativado com sucesso", "data": resultado}

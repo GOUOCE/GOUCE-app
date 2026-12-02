@@ -24,6 +24,10 @@ class AvisoValidationError(ValueError):
         super().__init__(message)
 
 
+class AvisoNaoEncontradoError(LookupError):
+    """O aviso não existe ou já foi inativado."""
+
+
 class GerenciarAvisosUseCase:
     """Coordena validações de negócio e operações do repositório de avisos."""
 
@@ -47,6 +51,41 @@ class GerenciarAvisosUseCase:
             autor_id=autor_id,
         )
         return aviso_criado
+
+    def atualizar(
+        self,
+        aviso_id: int,
+        usuario_id: int,
+        titulo: str | None = None,
+        descricao: str | None = None,
+    ) -> dict:
+        self._validar_id(aviso_id, "aviso_id")
+        self._validar_id(usuario_id, "usuario_id")
+        if titulo is None and descricao is None:
+            raise AvisoValidationError(
+                "titulo", "Informe o título ou a descrição para atualizar o aviso."
+            )
+        titulo_validado = self._validar_titulo(titulo) if titulo is not None else None
+        descricao_validada = (
+            self._validar_descricao(descricao) if descricao is not None else None
+        )
+        atualizado = self.repository.atualizar(
+            aviso_id=aviso_id,
+            usuario_id=usuario_id,
+            titulo=titulo_validado,
+            descricao=descricao_validada,
+        )
+        if atualizado is None:
+            raise AvisoNaoEncontradoError("Aviso não encontrado.")
+        return atualizado
+
+    def inativar(self, aviso_id: int, usuario_id: int) -> dict:
+        self._validar_id(aviso_id, "aviso_id")
+        self._validar_id(usuario_id, "usuario_id")
+        inativado = self.repository.inativar(aviso_id=aviso_id, usuario_id=usuario_id)
+        if inativado is None:
+            raise AvisoNaoEncontradoError("Aviso não encontrado.")
+        return inativado
 
     def listar(self, titulo: str | None = None) -> list[dict]:
         if titulo is not None:

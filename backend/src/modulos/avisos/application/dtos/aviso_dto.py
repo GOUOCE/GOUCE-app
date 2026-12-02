@@ -37,6 +37,38 @@ class CriarAvisoDTO(BaseModel):
         return value
 
 
+class AtualizarAvisoDTO(BaseModel):
+    """Dados para editar um aviso publicado (HU-023, AC-04). Os campos enviados são trocados."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        str_strip_whitespace=True,
+    )
+
+    titulo: str | None = Field(default=None, min_length=TITULO_MIN, max_length=TITULO_MAX)
+    descricao: str | None = Field(
+        default=None,
+        min_length=DESCRICAO_MIN,
+        max_length=DESCRICAO_MAX,
+        validation_alias=AliasChoices("descricao", "conteudo"),
+    )
+
+    @field_validator("titulo", mode="before")
+    @classmethod
+    def normalizar_titulo(cls, value: object) -> object:
+        if isinstance(value, str):
+            return re.sub(r"\s+", " ", value.strip())
+        return value
+
+    @field_validator("descricao", mode="before")
+    @classmethod
+    def normalizar_descricao(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+
 class AvisoResponseDTO(BaseModel):
     """Representação pública de um aviso publicado no mural."""
 
@@ -51,6 +83,8 @@ class AvisoResponseDTO(BaseModel):
     conteudo: str
     autor_id: int
     data_criacao: datetime
+    data_atualizacao: datetime | None = None
+    ativo: bool = True
 
 
 class OperacaoAvisoResponseDTO(BaseModel):
