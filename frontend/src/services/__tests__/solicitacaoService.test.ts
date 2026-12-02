@@ -67,8 +67,8 @@ describe('solicitacaoService.obterUrlDocumentoWeb - comprovantes na análise (HU
   it('baixa o arquivo pela API autenticada e devolve um endereço local para abrir', async () => {
     const arquivo = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
     mockGet.mockResolvedValue({ data: arquivo });
-    const criar = jest.fn(() => 'blob:local/1');
-    (global as any).URL.createObjectURL = criar;
+    const criar = jest.fn((_arquivo: unknown) => 'blob:local/1');
+    (globalThis as any).URL.createObjectURL = criar;
 
     const url = await solicitacaoService.obterUrlDocumentoWeb('abc-123');
 
