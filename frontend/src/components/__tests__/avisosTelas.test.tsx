@@ -32,6 +32,11 @@ jest.mock('react-native-paper', () => {
   };
 });
 
+jest.mock('@/components/ui/CampoTextoRotulado', () => ({
+  CampoTextoRotulado: (props: any) =>
+    jest.requireActual<typeof React>('react').createElement('TextInput', props),
+}));
+
 jest.mock('lucide-react-native', () => ({
   ChevronLeft: 'ChevronLeft',
   Plus: 'Plus',

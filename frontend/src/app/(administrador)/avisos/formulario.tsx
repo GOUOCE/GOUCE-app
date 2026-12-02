@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Button, Text, TextInput } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -15,6 +15,7 @@ import {
 } from '@/schemas/avisoSchema';
 import { avisoService } from '@/services/avisoService';
 import { AppPopup, PopupType } from '@/components/ui/AppPopup';
+import { CampoTextoRotulado } from '@/components/ui/CampoTextoRotulado';
 import { getErrorMessage } from '@/utils/errorUtils';
 
 const LISTA = '/(administrador)/avisos';
@@ -203,9 +204,9 @@ export default function FormularioAvisoScreen() {
                 control={control}
                 name="titulo"
                 render={({ field: { onChange, value } }) => (
-                  <TextInput
-                    label="Título *"
-                    mode="outlined"
+                  <CampoTextoRotulado
+                    rotulo="Título *"
+                    placeholder="Título do aviso"
                     value={value ?? ''}
                     // Enter no título vira espaço: ele é um texto de uma linha só
                     onChangeText={(texto) => onChange(texto.replace(/\r?\n/g, ' '))}
@@ -232,9 +233,9 @@ export default function FormularioAvisoScreen() {
                 control={control}
                 name="descricao"
                 render={({ field: { onChange, value } }) => (
-                  <TextInput
-                    label="Descrição *"
-                    mode="outlined"
+                  <CampoTextoRotulado
+                    rotulo="Descrição *"
+                    placeholder="Digite a mensagem do comunicado..."
                     value={value ?? ''}
                     onChangeText={onChange}
                     maxLength={DESCRICAO_MAX}
