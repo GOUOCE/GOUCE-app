@@ -1,0 +1,206 @@
+{
+  "executado_em": "2026-12-02T14:35:29.529Z",
+  "como": "WEB (Chromium headless via Playwright); modo avião simulado com context.setOffline(true). NÃO foi executado no celular.",
+  "app": "branch temporária tmp/ui-modo-aviao = develop + SDK 58 + front da HU-021 (PR #554)",
+  "api": "http://localhost:8160 (develop bcfe8e4f3)",
+  "resumo": {
+    "casos": 7,
+    "passou": 7,
+    "falhou": 0
+  },
+  "nao_executados_nesta_versao_enxuta": [
+    "CS2-HU019-04 (sem cache e sem rede)",
+    "reabrir o app de vez em modo avião (exige build nativo)"
+  ],
+  "casos": [
+    {
+      "id": "CS2-HU019-01",
+      "titulo": "Aluno sincroniza online (alocação + detalhes)",
+      "status": "PASSOU",
+      "verificacoes": [
+        {
+          "descricao": "tela inicial mostra a alocação",
+          "esperado": "Alocação confirmada + STR1A23",
+          "obtido": "ok",
+          "ok": true
+        },
+        {
+          "descricao": "detalhes abrem sem aviso offline",
+          "esperado": "sem \"Visualização Offline\"",
+          "obtido": "sem aviso",
+          "ok": true
+        },
+        {
+          "descricao": "detalhes trazem ônibus/motorista",
+          "esperado": "STR1A23",
+          "obtido": "ok",
+          "ok": true
+        }
+      ],
+      "erro": null,
+      "print": "evidencias-web/CS2-HU019-01.png"
+    },
+    {
+      "id": "CS2-HU019-02",
+      "titulo": "Consulta em modo avião (cache)",
+      "status": "PASSOU",
+      "verificacoes": [
+        {
+          "descricao": "o app tentou a rede e ela falhou",
+          "esperado": ">= 1 requisição sem resposta",
+          "obtido": "3 falhas",
+          "ok": true
+        },
+        {
+          "descricao": "tela inicial mantém a alocação a partir do cache",
+          "esperado": "Alocação confirmada + STR1A23",
+          "obtido": "ok",
+          "ok": true
+        },
+        {
+          "descricao": "detalhes mostram o aviso offline",
+          "esperado": "\"Visualização Offline (Dados salvos no dispositivo)\"",
+          "obtido": "aviso presente",
+          "ok": true
+        },
+        {
+          "descricao": "detalhes mantêm ônibus/motorista do cache",
+          "esperado": "STR1A23",
+          "obtido": "ok",
+          "ok": true
+        }
+      ],
+      "erro": null,
+      "print": "evidencias-web/CS2-HU019-02.png"
+    },
+    {
+      "id": "CS2-HU019-03",
+      "titulo": "Volta da conexão (aviso offline some)",
+      "status": "PASSOU",
+      "verificacoes": [
+        {
+          "descricao": "aviso offline desaparece",
+          "esperado": "sem \"Visualização Offline\"",
+          "obtido": "sem aviso",
+          "ok": true
+        },
+        {
+          "descricao": "dados voltam do servidor",
+          "esperado": "STR1A23",
+          "obtido": "ok",
+          "ok": true
+        }
+      ],
+      "erro": null,
+      "print": "evidencias-web/CS2-HU019-03.png"
+    },
+    {
+      "id": "CS2-HU021-01",
+      "titulo": "Chamada online (Aa presente)",
+      "status": "PASSOU",
+      "verificacoes": [
+        {
+          "descricao": "lista de hoje com 3 alunos pendentes",
+          "esperado": "Pendentes: 3",
+          "obtido": "Pendentes: 3",
+          "ok": true
+        },
+        {
+          "descricao": "contador após marcar Aa",
+          "esperado": "Presentes 1 / Faltas 0",
+          "obtido": "Presentes 1 / Faltas 0",
+          "ok": true
+        },
+        {
+          "descricao": "banco: Aa (61) PRESENTE",
+          "esperado": "PRESENTE",
+          "obtido": "PRESENTE",
+          "ok": true
+        },
+        {
+          "descricao": "sem banner de sincronização pendente",
+          "esperado": "ausente",
+          "obtido": "ausente",
+          "ok": true
+        }
+      ],
+      "erro": null,
+      "print": "evidencias-web/CS2-HU021-01.png"
+    },
+    {
+      "id": "CS2-HU021-02",
+      "titulo": "Chamada em modo avião (Ab presente, Ac falta)",
+      "status": "PASSOU",
+      "verificacoes": [
+        {
+          "descricao": "app não travou e o banner aparece",
+          "esperado": "\"Sem conexão - sincronização pendente\"",
+          "obtido": "Sem conexão - sincronização pendente",
+          "ok": true
+        },
+        {
+          "descricao": "contador local reflete as marcações",
+          "esperado": "Presentes 2 / Faltas 1",
+          "obtido": "Presentes 2 / Faltas 1",
+          "ok": true
+        },
+        {
+          "descricao": "banco: Ab (62) e Ac (63) ainda PENDENTE (nada chegou ao servidor)",
+          "esperado": "PENDENTE / PENDENTE",
+          "obtido": "PENDENTE / PENDENTE",
+          "ok": true
+        }
+      ],
+      "erro": null,
+      "print": "evidencias-web/CS2-HU021-02.png"
+    },
+    {
+      "id": "CS2-HU021-03",
+      "titulo": "Fila sobrevive à navegação",
+      "status": "PASSOU",
+      "verificacoes": [
+        {
+          "descricao": "banner continua",
+          "esperado": "presente",
+          "obtido": "presente",
+          "ok": true
+        },
+        {
+          "descricao": "marcações continuam",
+          "esperado": "Presentes 2 / Faltas 1",
+          "obtido": "Presentes 2 / Faltas 1",
+          "ok": true
+        }
+      ],
+      "erro": null,
+      "print": "evidencias-web/CS2-HU021-03.png"
+    },
+    {
+      "id": "CS2-HU021-04",
+      "titulo": "Sincroniza ao voltar a conexão",
+      "status": "PASSOU",
+      "verificacoes": [
+        {
+          "descricao": "banner some sozinho",
+          "esperado": "ausente",
+          "obtido": "ausente",
+          "ok": true
+        },
+        {
+          "descricao": "banco: Ab (62) PRESENTE e Ac (63) FALTA",
+          "esperado": "PRESENTE / FALTA",
+          "obtido": "PRESENTE / FALTA",
+          "ok": true
+        },
+        {
+          "descricao": "banco: quem registrou e a hora ficaram gravados (3 marcações)",
+          "esperado": "3",
+          "obtido": "3",
+          "ok": true
+        }
+      ],
+      "erro": null,
+      "print": "evidencias-web/CS2-HU021-04.png"
+    }
+  ]
+}

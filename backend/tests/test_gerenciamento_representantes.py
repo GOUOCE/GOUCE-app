@@ -186,7 +186,7 @@ class GerenciamentoRepresentantesTest(unittest.IsolatedAsyncioTestCase):
             id_comprovante_matricula=self.arquivo_comprovante.id,
             id_comprovante_residencia=self.arquivo_comprovante.id,
             data_nascimento=20000101,
-            identificacao_genero="Masculino",
+            identificacao_genero="Homem",
             tem_filhos=False,
             curso="Engenharia de Software",
             semestre_atual=4,

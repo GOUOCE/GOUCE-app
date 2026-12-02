@@ -303,7 +303,7 @@ describe('impressaoListaEmbarque (HU-018)', () => {
     });
     const shareSpy = jest
       .spyOn(Share, 'share')
-      .mockResolvedValue({ action: 'sharedAction' });
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
 
     const resultadoMobile = await imprimirListaEmbarque(lista, {
       perfil: 'ADMINISTRADOR',

@@ -1,9 +1,17 @@
 from datetime import date, timedelta
 
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.modulos.alocacao_diaria.application.dtos.rodizio_dto import RodizioRequestDTO
-from src.modulos.alocacao_diaria.application.services.alocacao_service import AlocacaoService
+from src.modulos.alocacao_diaria.application.services.alocacao_service import (
+    AlocacaoService,
+    DistribuicaoError,
+)
+from src.modulos.alocacao_diaria.application.services.rodizio_semanal import (
+    calcular_onibus_da_semana,
+)
 from src.modulos.alocacao_diaria.model.entities.rodizio_frota import RodizioFrotaORM, RodizioFrotaItemORM
 from src.modulos.crud_basicos.domain.entities.onibus import OnibusORM
 from src.modulos.rotas.model.entities.rota_principal import RotaPrincipalORM
@@ -42,17 +50,18 @@ class RodizioService:
             .order_by(RodizioFrotaItemORM.rota_id, RodizioFrotaItemORM.turno)
             .all()
         )
+        return {"ativa": True, "configuracao": self._serializar(configuracao, itens)}
+
+    @staticmethod
+    def _serializar(configuracao, itens) -> dict:
         return {
-            "ativa": True,
-            "configuracao": {
-                "id": configuracao.id,
-                "data_inicio": configuracao.data_inicio.isoformat(),
-                "semanas": configuracao.semanas,
-                "itens": [
-                    {"rota_id": item.rota_id, "onibus_id": item.onibus_id, "turno": item.turno}
-                    for item in itens
-                ],
-            },
+            "id": configuracao.id,
+            "data_inicio": configuracao.data_inicio.isoformat(),
+            "semanas": configuracao.semanas,
+            "itens": [
+                {"rota_id": item.rota_id, "onibus_id": item.onibus_id, "turno": item.turno}
+                for item in sorted(itens, key=lambda item: (item.rota_id, item.turno))
+            ],
         }
 
     def listar_contexto(self) -> dict:
@@ -126,12 +135,26 @@ class RodizioService:
         escalas = []
         alertas = []
         alocacao_service = AlocacaoService(self.session)
+        try:
+            demanda_por_dia = alocacao_service._demanda_no_periodo(
+                inicio, inicio + timedelta(days=7 * payload.semanas - 1)
+            )
+        except DistribuicaoError as error:
+            raise RodizioError(str(error), error.status_code) from error
 
         for semana in range(payload.semanas):
             inicio_semana = inicio + timedelta(days=7 * semana)
             fim_semana = inicio_semana + timedelta(days=6)
             itens_semana = []
-            demanda_no_dia = alocacao_service._demanda(inicio_semana)
+            # Capacidade deve atender ao pico diário, sem somar passageiros de dias distintos.
+            demanda_prevista: dict[tuple[int, str], int] = {}
+            for dia, demanda_no_dia in demanda_por_dia.items():
+                if inicio_semana <= dia <= fim_semana:
+                    for chave, passageiros in demanda_no_dia.items():
+                        demanda_prevista[chave] = max(
+                            demanda_prevista.get(chave, 0), len(passageiros)
+                        )
+            onibus_da_semana = calcular_onibus_da_semana(payload.itens, semana)
 
             base_por_turno: dict[str, list] = {"ida": [], "volta": []}
             for item in payload.itens:
@@ -141,26 +164,11 @@ class RodizioService:
                 base = sorted(base_por_turno[turno], key=lambda item: item.rota_id)
                 if not base:
                     continue
-                pool = sorted({item.onibus_id for item in base})
-                route_index = {
-                    rota_id: index
-                    for index, rota_id in enumerate(sorted({item.rota_id for item in base}))
-                }
                 for item in base:
-                    base_bus_index = pool.index(item.onibus_id)
-                    route_offset = route_index[item.rota_id]
-                    bus = pool[(base_bus_index + semana) % len(pool)]
-                    if turno == "ida":
-                        bus = pool[(route_offset + semana) % len(pool)]
-                    else:
-                        bus = pool[(route_offset + semana) % len(pool)]
+                    bus = onibus_da_semana[(item.rota_id, turno)]
                     veiculo = buses.get(bus)
                     rota = rotas.get(item.rota_id)
-                    demanda = sum(
-                        len(passageiros)
-                        for (rota_id, turno_demanda), passageiros in demanda_no_dia.items()
-                        if rota_id == item.rota_id and turno_demanda == turno
-                    )
+                    demanda = demanda_prevista.get((item.rota_id, turno), 0)
                     capacidade = (veiculo.qtd_assentos + veiculo.capacidade_maxima) if veiculo else 0
                     alerta = None
                     if demanda > capacidade:
@@ -200,34 +208,43 @@ class RodizioService:
         }
 
     def confirmar(self, payload: RodizioRequestDTO, usuario_id: int | None = None) -> dict:
-        self._validar(payload)
-        inicio = self._inicio_da_semana(payload.data_inicio)
-
-        antigos = self.session.query(RodizioFrotaORM).filter(RodizioFrotaORM.ativo.is_(True)).all()
-        for antigo in antigos:
-            antigo.ativo = False
-
-        configuracao = RodizioFrotaORM(
-            data_inicio=inicio,
-            semanas=payload.semanas,
-            ativo=True,
-            usuario_id=usuario_id,
-        )
-        self.session.add(configuracao)
-        self.session.flush()
-        for item in payload.itens:
-            self.session.add(RodizioFrotaItemORM(
-                rodizio_id=configuracao.id,
-                rota_id=item.rota_id,
-                onibus_id=item.onibus_id,
-                turno=item.turno,
-            ))
         try:
+            self._validar(payload)
+            # Serializa inclusive a primeira confirmação, quando ainda não existe linha ativa.
+            self.session.execute(text("SELECT pg_advisory_xact_lock(20020)"))
+            self.session.query(RodizioFrotaORM).filter(
+                RodizioFrotaORM.ativo.is_(True)
+            ).update({RodizioFrotaORM.ativo: False}, synchronize_session=False)
+
+            itens = [
+                RodizioFrotaItemORM(
+                    rota_id=item.rota_id, onibus_id=item.onibus_id, turno=item.turno
+                )
+                for item in payload.itens
+            ]
+            configuracao = RodizioFrotaORM(
+                data_inicio=self._inicio_da_semana(payload.data_inicio),
+                semanas=payload.semanas,
+                ativo=True,
+                usuario_id=usuario_id,
+                itens=itens,
+            )
+            self.session.add(configuracao)
+            self.session.flush()
+            # Responde com a própria gravação, sem reler outra confirmação após o commit.
+            resultado = self._serializar(configuracao, itens)
             self.session.commit()
+        except IntegrityError as error:
+            self.session.rollback()
+            if getattr(getattr(error.orig, "diag", None), "constraint_name", None) == "uq_rodizio_frota_ativo":
+                raise RodizioError(
+                    "O rodízio foi atualizado por outra solicitação. Tente novamente.", 409
+                ) from error
+            raise
         except Exception:
             self.session.rollback()
             raise
         return {
             "mensagem": "Rodízio configurado e aplicado com sucesso",
-            "configuracao": self.obter_configuracao()["configuracao"],
+            "configuracao": resultado,
         }

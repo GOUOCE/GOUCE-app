@@ -163,6 +163,18 @@ class AlocacaoServiceValidacaoTest(unittest.TestCase):
 
         self.assertEqual(alocacao["onibus_id"], "CMA4J33")
 
+    def test_grava_a_placa_exatamente_como_esta_no_banco_mesmo_com_hifen(self):
+        # Issue #558: placa antiga com hífen na tabela `onibus` não pode virar chave inexistente.
+        self.onibus.placa_onibus = "OCR-2011"
+        for informada in ("OCR2011", "ocr-2011", "OCR-2011"):
+            with self.subTest(informada=informada):
+                alocacao = self._alocacao(rota_id=1)
+                alocacao["onibus_id"] = informada
+
+                self.service._validar_payload(self.data, [alocacao], permitir_realocacao=True)
+
+                self.assertEqual(alocacao["onibus_id"], "OCR-2011")
+
     def test_realocacao_rejeita_onibus_fora_do_rodizio_da_semana(self):
         configuracao = SimpleNamespace(
             id=1,

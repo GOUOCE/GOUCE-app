@@ -1,9 +1,13 @@
 import json
+from collections import defaultdict
 from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 
 from src.modulos.agendamentos.model.entities.agendamento import AgendamentoORM
+from src.modulos.avisos.infrastructure.services.notificacao_push_service import (
+    NotificacaoPushService,
+)
 from src.modulos.crud_basicos.domain.entities.onibus import OnibusORM
 from src.modulos.motoristas.model.entities.motorista import MotoristaORM
 from src.modulos.rotas.model.entities.rota_complementar import RotaComplementarORM
@@ -14,6 +18,9 @@ from src.modulos.alocacao_diaria.application.services.distribuicao import (
     OnibusDisponivel,
     Passageiro,
     distribuir_alunos,
+)
+from src.modulos.alocacao_diaria.application.services.rodizio_semanal import (
+    calcular_onibus_da_semana,
 )
 from src.modulos.alocacao_diaria.model.entities.alocacao import (
     AlocacaoAlunoORM,
@@ -37,6 +44,9 @@ class DistribuicaoError(ValueError):
 
 class AlocacaoService:
     def __init__(self, session: Session):
+        # Ids das notificações de realocação criadas na última confirmação; a rota as envia
+        # ao serviço de mensageria depois do commit.
+        self.notificacoes_realocacao: list[int] = []
         self.session = session
 
     @staticmethod
@@ -49,34 +59,11 @@ class AlocacaoService:
         rota_id: int,
         turno: str,
     ) -> set[str] | None:
-        configuracao = (
-            self.session.query(RodizioFrotaORM)
-            .filter(RodizioFrotaORM.ativo.is_(True))
-            .order_by(RodizioFrotaORM.id.desc())
-            .first()
-        )
-        if configuracao is None:
+        rodizio = self._rodizio_para(target)
+        if not rodizio:
             return None
-
-        inicio = configuracao.data_inicio - timedelta(
-            days=configuracao.data_inicio.weekday()
-        )
-        target_inicio = target - timedelta(days=target.weekday())
-        if target_inicio < inicio:
-            return None
-
-        semana = (target_inicio - inicio).days // 7
-        if semana >= configuracao.semanas:
-            return None
-
-        itens = (
-            self.session.query(RodizioFrotaItemORM)
-            .filter(RodizioFrotaItemORM.rodizio_id == configuracao.id)
-            .filter(RodizioFrotaItemORM.rota_id == rota_id)
-            .filter(RodizioFrotaItemORM.turno == turno)
-            .all()
-        )
-        return {self._normalizar_placa(item.onibus_id) for item in itens}
+        placa = rodizio.get((rota_id, turno))
+        return {placa} if placa is not None else set()
 
     def _alertas_fora_do_rodizio(
         self,
@@ -192,23 +179,7 @@ class AlocacaoService:
             .filter(RodizioFrotaItemORM.rodizio_id == configuracao.id)
             .all()
         )
-        mapping: dict[int | tuple[int, str], str] = {}
-        for turno in ("ida", "volta"):
-            base = sorted(
-                [item for item in itens if item.turno == turno],
-                key=lambda item: item.rota_id,
-            )
-            if not base:
-                continue
-            pool = sorted({item.onibus_id for item in base})
-            route_indexes = {
-                rota_id: index
-                for index, rota_id in enumerate(sorted({item.rota_id for item in base}))
-            }
-            for item in base:
-                bus = pool[(route_indexes[item.rota_id] + semana) % len(pool)]
-                mapping[(item.rota_id, turno)] = bus
-        return mapping
+        return calcular_onibus_da_semana(itens, semana)
 
     def _alocacoes_persistidas(self, target: date) -> list[dict] | None:
         alocacoes = (
@@ -371,9 +342,20 @@ class AlocacaoService:
         ]
 
     def _demanda(self, target: date):
+        return self._demanda_no_periodo(target, target).get(target, {})
+
+    def _demanda_no_periodo(
+        self, inicio: date, fim: date
+    ) -> dict[date, dict[tuple[int, str], list[Passageiro]]]:
+        """Carrega o intervalo uma vez, preservando a demanda por dia/rota/turno."""
         bookings = (
             self.session.query(AgendamentoORM)
-            .filter(AgendamentoORM.data == target, AgendamentoORM.status == "ATIVO")
+            .filter(
+                AgendamentoORM.data >= inicio,
+                AgendamentoORM.data <= fim,
+                AgendamentoORM.status == "ATIVO",
+            )
+            .order_by(AgendamentoORM.data, AgendamentoORM.id)
             .all()
         )
         routes = self.session.query(RotaPrincipalORM).filter(RotaPrincipalORM.ativo.is_(True)).all()
@@ -383,8 +365,9 @@ class AlocacaoService:
                 RotaComplementarORM.ativo.is_(True)
             )
         }
-        demand: dict[tuple[int, str], list[Passageiro]] = {}
+        por_dia: dict[date, dict[tuple[int, str], list[Passageiro]]] = defaultdict(dict)
         for booking in bookings:
+            demand = por_dia[booking.data]
             for turno, enabled in (("ida", booking.usa_ida), ("volta", booking.usa_volta)):
                 if not enabled:
                     continue
@@ -395,7 +378,7 @@ class AlocacaoService:
                     )
                 passenger = Passageiro(booking.id, turno)
                 demand.setdefault((route_id, turno), []).append(passenger)
-        return demand
+        return dict(por_dia)
 
     @staticmethod
     def _route_for(booking, turno, routes, complementary):
@@ -443,10 +426,11 @@ class AlocacaoService:
             prefix = getattr(rota, "nome", f"Rota {rota.id}")
             bus_id = self._normalizar_placa(allocation.get("onibus_id") or "")
             turno = allocation.get("turno", "ida")
-            allocation["onibus_id"] = bus_id
             bus = buses.get(bus_id)
             if bus is None:
                 raise DistribuicaoError(f"{prefix}: ônibus {bus_id} inexistente ou inativo.")
+            # Grava a chave real do ônibus (issue #558): placas antigas podem ter hífen no banco.
+            allocation["onibus_id"] = bus.placa_onibus
             if permitir_realocacao:
                 onibus_da_semana = self._onibus_do_rodizio_na_semana(
                     target,
@@ -512,6 +496,7 @@ class AlocacaoService:
             (item.rota_id, item.turno): self._snapshot(item)
             for item in old
         }
+        antes = self._alocacao_por_aluno(old)
         for item in old:
             self.session.delete(item)
         self.session.flush()
@@ -534,6 +519,8 @@ class AlocacaoService:
             ]
             self.session.add(entity)
             persisted.append(entity)
+        # HU-024: quem já tinha lugar e mudou de ônibus ou de rota recebe a notificação.
+        self._registrar_realocacoes(target, antes, self._alocacao_por_aluno(persisted))
         if usuario_executor_id is None:
             return
         self.session.flush()
@@ -551,6 +538,76 @@ class AlocacaoService:
                     valor_novo=json.dumps(self._snapshot(entity), ensure_ascii=False),
                 )
             )
+
+    @staticmethod
+    def _alocacao_por_aluno(
+        alocacoes: list[AlocacaoDiariaORM],
+    ) -> dict[tuple[int, str], tuple[str, int]]:
+        """`(agendamento, turno) -> (ônibus, rota)` de quem tem lugar nas alocações."""
+        return {
+            (aluno.agendamento_id, aluno.turno): (alocacao.onibus_id, alocacao.rota_id)
+            for alocacao in alocacoes
+            for aluno in alocacao.alunos
+            if aluno.status == "ALOCADO" or aluno.status is None
+        }
+
+    def _registrar_realocacoes(
+        self,
+        target: date,
+        antes: dict[tuple[int, str], tuple[str, int]],
+        depois: dict[tuple[int, str], tuple[str, int]],
+    ) -> None:
+        """Cria uma notificação por aluno cujo ônibus ou rota mudou (RF-025, AC-01).
+
+        A primeira distribuição do dia não notifica (não há o que mudar), nem confirmar de novo
+        a mesma alocação. Cada aluno recebe uma só notificação, mesmo com ida e volta alteradas.
+        """
+        self.notificacoes_realocacao = []
+        mudancas = {
+            chave: (antes[chave], novo)
+            for chave, novo in depois.items()
+            if chave in antes and antes[chave] != novo
+        }
+        if not mudancas:
+            return
+        alunos = dict(
+            self.session.query(AgendamentoORM.id, AgendamentoORM.aluno_id)
+            .filter(AgendamentoORM.id.in_({agendamento for agendamento, _ in mudancas}))
+            .all()
+        )
+        rotas = dict(
+            self.session.query(RotaPrincipalORM.id, RotaPrincipalORM.nome)
+            .filter(RotaPrincipalORM.id.in_({novo[1] for _, novo in mudancas.values()}))
+            .all()
+        )
+        por_aluno: dict[int, list[tuple[str, tuple[str, int]]]] = defaultdict(list)
+        for (agendamento_id, turno), (_, novo) in sorted(mudancas.items(), key=lambda i: i[0][1] != "ida"):
+            aluno_id = alunos.get(agendamento_id)
+            if aluno_id is not None:
+                por_aluno[aluno_id].append((turno, novo))
+
+        servico = NotificacaoPushService(self.session)
+        eventos = []
+        for aluno_id, trechos in por_aluno.items():
+            frases = [
+                f"{'Ida' if turno == 'ida' else 'Volta'}: ônibus {onibus}, rota {rotas.get(rota, rota)}."
+                for turno, (onibus, rota) in trechos
+            ]
+            mensagem = (
+                f"Sua viagem de {target.strftime('%d/%m/%Y')} foi alterada. "
+                + " ".join(frases)
+                + " Toque para ver os detalhes."
+            )
+            eventos.append(
+                servico.registrar_realocacao(
+                    aluno_id=aluno_id,
+                    numero_onibus=trechos[0][1][0],
+                    data_referencia=target,
+                    mensagem=mensagem,
+                )
+            )
+        self.session.flush()
+        self.notificacoes_realocacao = [evento.id for evento in eventos]
 
     @staticmethod
     def _snapshot(entity: AlocacaoDiariaORM) -> dict:

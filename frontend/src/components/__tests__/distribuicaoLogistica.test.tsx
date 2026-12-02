@@ -190,6 +190,27 @@ describe('Distribuição Logística — Botão de Lista de Embarque nos cards (H
     });
   });
 
+  it('mostra Prévia (e não Alocada) antes da confirmação e usa o singular em "1 aluno agendado" (issue #559)', async () => {
+    mockObterPainel.mockImplementation(async (dataIso: string) => ({
+      ...criarPainelMock(dataIso),
+      linhas: [
+        { ...LINHAS_MOCK[0], status: 'previa', alunosAgendados: 1 },
+        { ...LINHAS_MOCK[1], status: 'alocada', alunosAgendados: 2, excedentes: 0 },
+      ],
+    }));
+    const root = await renderizar(<DistribicaoLogisticaScreen />);
+
+    const textos = root.root
+      .findAllByType('Text')
+      .map((no: any) => (Array.isArray(no.children) ? no.children.join('') : ''));
+
+    expect(textos).toContain('Prévia');
+    expect(textos).toContain('Alocada');
+    expect(textos).toContain('1 aluno agendado');
+    expect(textos).toContain('2 alunos agendados');
+    expect(textos).not.toContain('1 alunos agendados');
+  });
+
   it('mantém o botão Lista de embarque visível na aba Histórico (somente leitura) com os parâmetros da data histórica', async () => {
     const root = await renderizar(<DistribicaoLogisticaScreen />);
 

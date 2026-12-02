@@ -4,25 +4,25 @@
 # REQUISITOS RELACIONADOS: RF-023 (Rotatividade Inteligente)
 # REQ. NÃO FUNCIONAIS: RNF-012 (Integridade dos Dados)
 # REGRA DE NEGÓCIO: RN-003 (Prevenção de Conflito de Veículo), RN-006 (Exclusividade Administrativa), RN-008 (Rodízio de Ônibus)
-# OBSERVAÇÃO: implementação adiada por decisão do PO na issue #465; ainda não há API nem tela do rodízio e os cenários seguem apenas os requisitos.
+# OBSERVAÇÃO: o rodízio considera a quilometragem percorrida pelos ônibus (RF-023 e história de usuário), conforme decisão do PO.
 # language: pt
 # =================================================================================
 
-@EP005 @HU020 @rodizio_frota @adiada
+@EP005 @HU020 @rodizio_frota
 Funcionalidade: Rotatividade Inteligente / Rodízio Semanal
   Como administrador
   Quero configurar e aplicar um rodízio semanal dos ônibus entre as diferentes rotas cadastradas
   Para equilibrar a quilometragem percorrida e o desgaste mecânico da frota, garantindo uma vida útil mais homogênea para os veículos
 
 
-  Regra: Enquanto o rodízio estiver adiado, o painel logístico não o exibe
+  Regra: O administrador acessa o rodízio pelo painel logístico
 
-    # Decisão do PO na #465, item 6
     @fluxo_feliz @prioridade_media
-    Cenário: Painel logístico não exibe o cartão "Rodízio de frota" enquanto a HU-020 está adiada
+    Cenário: Painel logístico exibe o cartão "Rodízio de Frota" para o administrador
       Dado que o administrador está autenticado no sistema
       Quando o administrador acessa o painel logístico
-      Então o sistema não exibe o cartão "Rodízio de frota"
+      Então o sistema exibe o cartão "Rodízio de Frota"
+      E ao acionar o cartão o sistema abre a tela "Rodízio de Frota"
 
 
   Regra: O administrador configura o rodízio, confere a prévia e confirma

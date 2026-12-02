@@ -148,7 +148,7 @@ describe('EP-005 / HU-016 & HU-017 - Distribuição logística e alocação', ()
         faculdades: ['UFC'],
         horarioSaida: '06:40',
         horarioVolta: '17:40',
-        status: 'alocada',
+        status: 'previa',
         alunosAgendados: 38,
         alunosSentados: 38,
         alunosEmPe: 0,

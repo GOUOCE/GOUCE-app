@@ -8,317 +8,114 @@
 | Funcionalidade | HU-024 — Recebimento de Notificações Push |
 | Camada | API |
 | Tipo de teste | Funcional manual essencial, integração, autorização, resiliência e confiabilidade — baseado em risco |
-| Endpoints | `GET /avisos/notificacoes`. Apoio: `POST /avisos` ([HU-023](../../HU-023/api/API-HU-023.md)), distribuição e consulta de alocação (HU-016 e HU-019), `POST /auth/login` e cadastros. |
-| Base do planejamento | `feature/hu-024-mural-aluno-e-notificacoes` (commit `e15f398a`, [PR #383](https://github.com/GOUOCE/GOUCE-app/pull/383) fechado sem merge), 345 commits atrás da `develop` `1bc67d02`; **o módulo de avisos ainda não está na `develop`** |
-| Branch de planejamento | `test/planejamento-api-ui-hu-024`, com entrega para `develop` |
-| Revisão do planejamento | 25/11/2026 — requisitos 7.8 com as decisões do PO ([#539](https://github.com/GOUOCE/GOUCE-app/issues/539), sugestões ⭐), BDD do épico 07 e leitura do código das branches |
-| Ambiente | A preencher — API e PostgreSQL reais em stack isolada, URL, SHA do build integrado (`develop` + branch de avisos), fuso America/Fortaleza |
-| Total de casos | 9 |
-| Última execução | Não realizada |
+| Endpoints | `GET /avisos/notificacoes`, `POST /avisos/notificacoes/dispositivos`, `DELETE /avisos/notificacoes/dispositivos`. Apoio: `POST /avisos`, `PATCH /avisos/{id}`, `DELETE /avisos/{id}` ([HU-023](../../HU-023/api/API-HU-023.md)), `POST /alocacao-diaria/distribuicao` e `GET /alocacao-diaria/minha-viagem` (HU-016 e HU-019), `POST /auth/login`. |
+| Base | Implementação nova da HU-024 sobre a `develop` `e30e58834` (que já inclui a HU-023), branch `feat/hu-024-notificacoes-avisos`; substitui o [PR #383](https://github.com/GOUOCE/GOUCE-app/pull/383), que ficou defasado. Migration `91_dispositivos_push`. |
+| Planejamento | 25/11/2026, revisado em 02/12/2026 para o build novo (requisitos 7.8 com as decisões do PO da [#539](https://github.com/GOUOCE/GOUCE-app/issues/539), BDD do épico 07) |
+| Ambiente | HTTP real `http://localhost:8180`; Docker `atu-hu024`; PostgreSQL 15 em banco novo com a massa `povoar_quixada.py` mais três alunos de apoio; Alembic `91_dispositivos_push` (head única); um processo da API; `America/Fortaleza`. O serviço de mensageria é um **servidor falso** (`pushmock`, porta 8182) que guarda cada requisição recebida, para conferir o conteúdo enviado. |
+| Total de casos | 10 |
+| Última execução | 02/12/2026, cerca de 12h (America/Fortaleza) — 10/10 concluídos |
+| Código executado | `feat/hu-024-notificacoes-avisos` no commit `5e2aba197`, sem alteração fora do repositório |
 | Testador | LLM — execução de API; Cauan Ricardo — revisão |
 
 ## Resultado geral
 
 | Situação | Total | ✅ Passaram | ❌ Falharam | ⚠️ Parciais | 🚫 Bloqueados | ⏳ Pendentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ⏳ Não executada | 9 | 0 | 0 | 0 | 0 | 9 |
+| ✅ Concluída | 10 | 10 | 0 | 0 | 0 | 0 |
 
 ## Pré-condições
 
 | ID | Descrição |
 | --- | --- |
-| PC-01 | O módulo de avisos e o serviço de notificação **não estão na `develop`**. Executar sobre o build integrado `develop` + `feature/hu-023-publicacao-de-avisos` + `feature/hu-024-mural-aluno-e-notificacoes` (a HU-024 contém a HU-023), com a migration renumerada. Registrar o SHA exato; a branch de origem está 345 commits atrás. |
-| PC-02 | API e PostgreSQL reais em stack isolada, com migrations até a head única; acesso de leitura a `aviso`, `agendamento`, `alocacao_diaria` e `log_auditoria`. A API deve rodar com **um** processo; para o CT-007 repetir com dois. [Guia](README.md). |
-| PC-03 | Tokens reais por `POST /auth/login`: administrador, alunos A e B aprovados com vínculo válido, aluno pendente, aluno reprovado (rejeitado), aluno com vínculo vencido, representante e sem token. Estados pendente, reprovado e vencido por fixture no banco isolado, depois de reservar e alocar como aprovados. Credenciais fora do Git. |
-| PC-04 | Para a alteração de alocação (CT-004 e CT-005), usar a massa da HU-016/HU-019: reservas de A e B em D+1, distribuição confirmada e depois uma nova distribuição manual que mude o ônibus de A. |
-| PC-05 | Os esperados seguem requisitos 7.8, BDD e decisões do PO (#539, ⭐); os riscos de leitura do [guia da API](README.md) não são defeitos reproduzidos. Push nativo (Firebase/APNs) e alteração de alocação como gatilho são lacunas conhecidas: registrar, não aprovar. |
+| PC-01 | Build com a HU-023 e a HU-024 (migration `91_dispositivos_push`). Registrar o SHA. |
+| PC-02 | API e PostgreSQL reais em stack isolada, com migrations até a head única; leitura de `aviso`, `notificacao`, `notificacao_envio`, `dispositivo_push`, `agendamento` e `alocacao_diaria`. |
+| PC-03 | Serviço de mensageria falso na variável `PUSH_EXPO_URL`, que registra as mensagens, responde `DeviceNotRegistered` para token com “morto”, erro para token com “falha” e 503 quando ligado o modo “indisponível”. O envio real (FCM e APNs) só se verifica em aparelho com build nativo ([guia](../../../../../docs/notificacoes-push.md)). |
+| PC-04 | Tokens reais por `POST /auth/login`: administrador, alunos aprovados (Maria, João, Lucas), representante (que também é aluno aprovado), aluno pendente, aluno reprovado e aluno com vínculo vencido. |
+| PC-05 | Para a realocação: reservas de Maria e João no mesmo dia, distribuição manual confirmada e depois outra que mude o ônibus de Maria. |
 
 ## Contrato de referência
 
-- `GET /avisos/notificacoes?apos_id=&limite=` (qualquer perfil autenticado): devolve eventos do mais recente ao mais antigo; `apos_id` inteiro maior ou igual a zero; `limite` de 1 a 50 (padrão 10). Item: `{id, tipo, app_nome, titulo, mensagem, aviso_id, data_criacao}`, com `tipo` `aviso` ou `realocacao` e `app_nome` “GOUOCE”.
-- Publicar um aviso (HU-023) registra um evento `aviso` cujo `id` é o do aviso e cuja `mensagem` é a descrição. O serviço guarda os eventos **em memória do processo** (no máximo 100) e, enquanto o buffer estiver vazio, completa a resposta com os avisos do banco.
-- A mensagem de realocação existe (“Você foi realocado” / “Seu ônibus para hoje é o ônibus X. Toque para ver os detalhes.”), com ids a partir de 1.000.001, mas **nenhum código chama** `disparar_realocacao_onibus`.
-- Não há destinatário no evento: a consulta devolve os mesmos eventos a qualquer perfil autenticado. O aplicativo do aluno consulta a cada 5 segundos, com `limite` 5, e filtra no cliente (ignora só o status “pendente”).
-- Não há integração com Firebase ou APNs nem cadastro do token do dispositivo; o aplicativo mostra uma notificação **local** com o aplicativo aberto.
+- `GET /avisos/notificacoes?apos_id=&limite=`: só **aluno aprovado com vínculo válido**; `403` para os demais perfis e situações. Eventos do mais novo ao mais antigo; `apos_id` inteiro maior ou igual a zero; `limite` de 1 a 50 (padrão 10). Item: `{id, tipo, app_nome, titulo, mensagem, aviso_id, data_referencia, data_criacao}`, com `tipo` `aviso` ou `realocacao`. Os ids são únicos e crescentes para os dois tipos (um só cursor).
+- Os eventos ficam na tabela `notificacao`, no banco. Aviso vale para todos os elegíveis; realocação traz o `destinatario_id` e só aparece para ele.
+- `POST /avisos/notificacoes/dispositivos` `{token, plataforma}` (`android` ou `ios`; token `ExponentPushToken[...]`): aluno aprovado com vínculo válido registra o aparelho (201). O token é único: se outra conta entra no mesmo aparelho, ele passa para ela. `DELETE` com `{token}` desativa o aparelho da conta (200, idempotente).
+- Ao publicar um aviso, e depois da resposta, o dispatcher envia ao serviço de mensageria uma mensagem por aparelho ativo dos alunos elegíveis: `title` = título, `body` = descrição resumida em 180 caracteres, `data` = `{notificacao_id, tipo, aviso_id, data}`, `priority` alta, `ttl` de 7 dias (aviso) ou 1 dia (realocação) e `channelId` `avisos` no Android. Cada envio vira uma linha de `notificacao_envio` (`ENVIADO`, `FALHOU` ou `SEM_DISPOSITIVO`). Editar e inativar não notificam.
+- Ao confirmar a distribuição, quem **já tinha lugar** e mudou de ônibus ou de rota recebe uma notificação de realocação (“Você foi realocado”, com o dia, o ônibus e a rota). A primeira distribuição do dia e a confirmação sem mudança não notificam.
 
 ## Resumo da execução
 
-Usar o token indicado em cada caso e conferir o banco em nova conexão. Os casos 003, 004, 005 e 009 dependem de recursos que o código lido não tem; registrar a resposta real e não aprovar por leitura.
-
-### Seção A — Disparo
-
-| ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
-| --- | --- | --- | --- | --- | --- |
-| CT-HU024-API-001 | Publicar um aviso gera o evento de notificação | Administrador publica “Manutenção na Rota Centro”; aluno A consulta `GET /avisos/notificacoes` antes e depois. | Um evento `aviso` novo, com título, mensagem, `aviso_id` e `app_nome` corretos, sem duplicar. | ⏳ PENDENTE | BDD: aviso publicado dispara a notificação; AC-01. Risco de leitura: o evento vive em memória do processo. |
-| CT-HU024-API-002 | Destinatários do aviso: só alunos aprovados com vínculo válido | Aluno aprovado com vínculo válido, aluno pendente, aluno reprovado, aluno com vínculo vencido, representante, administrador e sem token; aviso publicado; `GET /avisos/notificacoes` com cada token. | Só o aluno aprovado com vínculo válido recebe o evento; pendente, reprovado e vencido não. | ⏳ PENDENTE | Decisão 6 do PO (⭐). Risco de leitura: `verify_any_user` entrega o evento a qualquer perfil autenticado e a exclusão do “pendente” é só no cliente. Esperado falhar até haver filtro no servidor. |
-| CT-HU024-API-003 | Editar ou inativar um aviso não notifica de novo | Aviso publicado e notificado; edição e inativação pelos endereços do OpenAPI (HU-023). | Os eventos não aumentam depois da edição ou da inativação. | ⏳ PENDENTE | Decisão 7 do PO (⭐). Depende da edição e da inativação (HU-023, CT-006 e CT-007), que o código lido não tem; sem elas o caso fica bloqueado. |
-| CT-HU024-API-004 | Alteração de alocação notifica somente o aluno afetado | Alunos A e B alocados em D+1; nova distribuição manual muda o ônibus de A; consultas de A e de B em `/avisos/notificacoes`. | A recebe “Você foi realocado” com o ônibus novo; B não recebe nada. | ⏳ PENDENTE | AC-01, AC-03 e AC-06; decisão 4 do PO (⭐). Risco de leitura: `disparar_realocacao_onibus` não é chamado por nenhuma alteração e o evento não tem destinatário (seria global). Esperado falhar. |
-| CT-HU024-API-005 | Dados da notificação sempre atualizados (RN-009) | A realocado duas vezes em sequência (V1 → V3 → V2); evento e `minha-viagem` depois de cada troca. | Cada troca gera a sua notificação e o ônibus citado é sempre o mais recente, igual ao da consulta de alocação. | ⏳ PENDENTE | Depende do CT-004; sem gatilho de realocação o caso fica bloqueado. BDD: dados atualizados; AC-06 e RN-009. |
-
-### Seção B — Consulta, infraestrutura e entrega
-
-| ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
-| --- | --- | --- | --- | --- | --- |
-| CT-HU024-API-006 | Cursor `apos_id`, limite e validação dos parâmetros | `apos_id` ausente, 0, id de aviso, -1, “abc” e 1,5; `limite` 0, 1, 10, 50 e 51; 7 avisos publicados. | Parâmetros inválidos recusados em português; `apos_id` devolve só eventos posteriores; limite respeitado e ordem do mais novo ao mais antigo. | ⏳ PENDENTE | Risco de leitura: os ids de realocação começam em 1.000.001 e usam o mesmo cursor dos avisos; depois de um evento de realocação o cliente passaria `apos_id` enorme e **nenhum aviso novo (id pequeno) voltaria**. Não é reproduzível por HTTP enquanto a realocação não disparar; cobrir pelo teste unitário do serviço. |
-| CT-HU024-API-007 | Buffer em memória: capacidade, reinício e vários processos | 105 avisos publicados em sequência; reinício do serviço da API; repetir com a API em dois processos (`--workers 2`). | Nenhum aviso se perde nem duplica no reinício; com dois processos, a resposta não depende de qual processo atende. | ⏳ PENDENTE | Risco de leitura: `NotificacaoPushService` guarda `deque(maxlen=100)` na classe; enquanto o buffer tem algo, a resposta ignora o banco; cada processo tem o seu buffer. RNF-014 (confiabilidade). |
-| CT-HU024-API-008 | Acesso e erros da consulta de notificações | Sem token, token inválido, token expirado, administrador, representante e aluno aprovado em `GET /avisos/notificacoes`. | Sem token ou token inválido recebem 401; perfis autenticados seguem a regra de destinatários. | ⏳ PENDENTE | BDD: acesso por perfil; relaciona-se ao CT-002. |
-| CT-HU024-API-009 | Push nativo e retenção com o aparelho offline | Aviso publicado com o aparelho do aluno offline; busca no OpenAPI e no banco de endpoint e tabela para o token do dispositivo e de integração com Firebase ou APNs. | A API cadastra o token do dispositivo, envia ao serviço de mensageria e este retém a notificação até o aparelho voltar. | ⏳ PENDENTE | AC-02, AC-04, FA-001 e RNF-014; decisão 3 do PO (⭐). Risco de leitura: não há Firebase, APNs nem token de dispositivo; o aplicativo só consulta a API com o app aberto. Esperado falhar; registrar a ausência, não aprovar. |
+| ID | Cenário | Resultado esperado | Status | Observações |
+| --- | --- | --- | --- | --- |
+| CT-HU024-API-001 | Publicar um aviso gera o evento e o envio ao serviço de mensageria | Um evento `aviso` com título, mensagem, `aviso_id` e `app_nome`, sem duplicar; mensagem enviada com título, texto, dados de toque, prioridade alta e `ttl`. | ✅ PASSOU | AC-01; passos 7 a 10 do fluxo principal. |
+| CT-HU024-API-002 | Destinatários do aviso | Só aluno aprovado com vínculo válido recebe o push e consulta as notificações; pendente, reprovado e vencido recebem 403; administrador 403; sem token 401. | ✅ PASSOU | Decisão 6 do PO (#548). |
+| CT-HU024-API-003 | Editar ou inativar não notifica de novo | A contagem de eventos e de pushes não muda; o aviso inativado deixa de ser entregue. | ✅ PASSOU | Decisão 7 do PO. |
+| CT-HU024-API-004 | Alteração de alocação notifica somente o aluno afetado | A primeira distribuição e a repetição sem mudança não notificam; ao mudar o ônibus de Maria, só ela recebe, com o dia e o novo ônibus. | ✅ PASSOU | AC-01; decisão 4 do PO. |
+| CT-HU024-API-005 | Dados atualizados (RN-009) | Cada troca gera a sua notificação; o ônibus citado é o mesmo de `minha-viagem`. | ✅ PASSOU | AC-06 e RN-009. A primeira tentativa usou um motorista inativo (422) e foi refeita com motorista ativo; não foi defeito do produto. |
+| CT-HU024-API-006 | Cursor `apos_id`, limite e validação | Parâmetros inválidos recusados em português; `apos_id` devolve só os posteriores; ordem do mais novo ao mais antigo; a realocação de outro aluno não aparece. | ✅ PASSOU | #549: o cursor único passa por avisos e realocações. |
+| CT-HU024-API-007 | Persistência dos eventos | Os eventos sobrevivem ao reinício da API (banco, não memória). | ✅ PASSOU | #550. Vários processos usam o mesmo banco, então a resposta não depende do processo. |
+| CT-HU024-API-008 | Acesso e erros da consulta | Sem token e token inválido 401; administrador e aluno pendente 403; representante que é aluno aprovado 200. | ✅ PASSOU | RN-006. |
+| CT-HU024-API-009 | Cadastro e remoção do aparelho | Aluno aprovado registra (201) sem duplicar; token inválido e plataforma inválida 422 em português; pendente, reprovado, vencido e administrador 403; sem token 401; troca de conta mantém um só token; aluno não remove aparelho de outra conta; remover é idempotente. | ✅ PASSOU | AC-02 (registro para push nativo). |
+| CT-HU024-API-010 | Resiliência e registro do disparo (RNF-014) | Cada envio fica em `notificacao_envio`; `DeviceNotRegistered` desativa o aparelho; falha do provedor e provedor fora do ar não desfazem a publicação e ficam registrados. | ✅ PASSOU | FA-001 só até o servidor de mensageria: a retenção com o aparelho offline é do Firebase e do APNs e se verifica no aparelho ([UI-006](../ui/UI-HU-024.md)). |
 
 ## Detalhamento dos casos
 
-### Seção A — Disparo
+#### CT-HU024-API-001 — Publicar um aviso gera o evento e o envio
 
-#### CT-HU024-API-001 — Publicar um aviso gera o evento de notificação
+**Passos:** registrar os aparelhos de Maria, João e Lucas; limpar o registro do serviço de mensageria; publicar “Manutenção na Rota Centro” como administrador; consultar `/avisos/notificacoes?apos_id=<último id>` como Maria; ler o registro do serviço de mensageria.
 
-**Técnica/tipo:** Integração HU-023 × HU-024; conferência de contrato.
+**Resultado obtido:** 201 “Aviso publicado com sucesso”; um evento `aviso` com `aviso_id` do aviso, título “Manutenção na Rota Centro” e `app_nome` “GOUOCE”. O serviço de mensageria recebeu uma mensagem por aparelho com `title` igual ao título, `body` igual ao texto, `data` `{notificacao_id, tipo: "aviso", aviso_id}`, `priority` `high`, `ttl` 604800 e `channelId` `avisos`. Status: ✅ PASSOU.
 
-**Dados de entrada:** Administrador publica “Manutenção na Rota Centro”; aluno A consulta `GET /avisos/notificacoes` antes e depois.
+#### CT-HU024-API-002 — Destinatários do aviso
 
-**Passos**
+**Resultado obtido:** o push foi para Maria, João e Lucas. Em `notificacao_envio`: Maria, João e Lucas `ENVIADO`; Juliana (representante que também é aluna aprovada, sem aparelho) `SEM_DISPOSITIVO`; nenhuma linha para o pendente, o reprovado e o vencido. `GET /avisos/notificacoes`: aluno aprovado 200; pendente, reprovado e vencido 403 “Acesso negado”; administrador 403; sem token 401. Status: ✅ PASSOU.
 
-1. Consultar `/avisos/notificacoes` com o token de A e anotar o último `id`.
-2. Publicar o aviso como administrador.
-3. Consultar de novo com `apos_id` igual ao último `id` e sem `apos_id`.
-4. Comparar o evento com a linha de `aviso`.
+#### CT-HU024-API-003 — Editar ou inativar não notifica de novo
 
-**Resultado esperado**
-
-- Aparece um evento `tipo` `aviso`, `id` e `aviso_id` iguais ao do aviso, `titulo` igual, `mensagem` igual à descrição, `app_nome` “GOUOCE” e `data_criacao` correta.
-- Com `apos_id`, só o evento novo volta; sem `apos_id`, a lista traz o evento uma única vez.
-- Publicar duas vezes seguidas gera dois eventos distintos.
-
-**Resultado obtido**
-
-- Não executado.
-- Status: ⏳ Pendente.
-
----
-
-#### CT-HU024-API-002 — Destinatários do aviso: só alunos aprovados com vínculo válido
-
-**Técnica/tipo:** Partição por perfil e por situação do cadastro.
-
-**Dados de entrada:** Aluno aprovado com vínculo válido, aluno pendente, aluno reprovado, aluno com vínculo vencido, representante, administrador e sem token; aviso publicado; `GET /avisos/notificacoes` com cada token.
-
-**Passos**
-
-1. Preparar os perfis e os estados por fixture no banco isolado.
-2. Publicar o aviso.
-3. Consultar `/avisos/notificacoes` com cada token e registrar o status e a lista.
-4. Comparar com a regra de destinatários.
-
-**Resultado esperado**
-
-- O aluno aprovado com vínculo válido recebe o evento.
-- Pendente, reprovado e vínculo vencido não recebem (403 ou lista vazia, conforme o padrão adotado).
-- Registrar o que o representante e o administrador recebem; sem token 401.
-
-**Resultado obtido**
-
-- Não executado.
-- Status: ⏳ Pendente.
-
----
-
-#### CT-HU024-API-003 — Editar ou inativar um aviso não notifica de novo
-
-**Técnica/tipo:** Contagem de eventos antes e depois; dependência da HU-023.
-
-**Dados de entrada:** Aviso publicado e notificado; edição e inativação pelos endereços do OpenAPI (HU-023).
-
-**Passos**
-
-1. Registrar os eventos do aviso.
-2. Editar o aviso e depois inativá-lo.
-3. Consultar `/avisos/notificacoes` com `apos_id` do último evento.
-4. Comparar a contagem.
-
-**Resultado esperado**
-
-- Nenhum evento novo depois da edição nem da inativação.
-- Se a edição ou a inativação não existirem, registrar a dependência e não aprovar.
-
-**Resultado obtido**
-
-- Não executado.
-- Status: ⏳ Pendente.
-
----
+**Resultado obtido:** depois de `PATCH` e `DELETE` no aviso, a contagem de linhas de `notificacao` não mudou, o serviço de mensageria não recebeu nada e a consulta com `apos_id` anterior não devolve o aviso inativado. Status: ✅ PASSOU.
 
 #### CT-HU024-API-004 — Alteração de alocação notifica somente o aluno afetado
 
-**Técnica/tipo:** Integração HU-016 × HU-024; privacidade entre alunos.
+**Resultado obtido:** com Maria e João alocados no mesmo ônibus, a primeira confirmação e a segunda, idêntica, não criaram notificação de realocação. Ao mover só Maria para o ônibus `QXD5A82`, foi criada uma notificação `realocacao` com `data_referencia` do dia e o texto “Sua viagem de 04/12/2026 foi alterada. Ida: ônibus QXD5A82, rota Quixadá ➔ Fortaleza (Manhã). Toque para ver os detalhes.”; o push foi só para Maria; João e Lucas continuaram vendo só o aviso. Status: ✅ PASSOU.
 
-**Dados de entrada:** Alunos A e B alocados em D+1; nova distribuição manual muda o ônibus de A; consultas de A e de B em `/avisos/notificacoes`.
+#### CT-HU024-API-005 — Dados atualizados (RN-009)
 
-**Passos**
+**Resultado obtido:** Maria foi movida para `PNX7K19` e depois para `QXD5A82`. Cada troca gerou uma notificação (ids 9 e 10) citando o ônibus novo, e `minha-viagem` devolveu o mesmo ônibus (`placa`) logo depois de cada uma. Status: ✅ PASSOU.
 
-1. Confirmar a distribuição de D+1 e anotar o ônibus de A e de B.
-2. Confirmar uma nova distribuição manual que troque o ônibus de A.
-3. Consultar `/avisos/notificacoes` com A e com B.
-4. Comparar com `minha-viagem` de A.
+#### CT-HU024-API-006 — Cursor, limite e validação
 
-**Resultado esperado**
+**Resultado obtido:** `apos_id=-1` 422 “O identificador de referência deve ser um número inteiro não negativo.”; `apos_id=abc` e `1.5` 422 “Informe um número válido.”; `limite=0` 422 “O limite deve ser um número inteiro de 1 a 50.”; `limite=51` 422 “O valor informado excede o limite máximo permitido (máximo 50).”; `limite=1`, `limite=50` e `apos_id=0` 200. Ordem do mais novo ao mais antigo; `apos_id` devolve só os posteriores. A realocação de Maria não aparece para Lucas. Status: ✅ PASSOU.
 
-- Evento `realocacao` para A: título “Você foi realocado” e mensagem com o ônibus novo.
-- B não recebe esse evento.
-- Se nenhum evento for gerado, registrar a lacuna do gatilho.
+#### CT-HU024-API-007 — Persistência dos eventos
 
-**Resultado obtido**
+**Resultado obtido:** depois de reiniciar o contêiner da API, a consulta de Lucas devolveu exatamente os mesmos ids de antes. Status: ✅ PASSOU.
 
-- Não executado.
-- Status: ⏳ Pendente.
+#### CT-HU024-API-008 — Acesso e erros da consulta
 
----
+**Resultado obtido:** sem token 401; token inválido 401; administrador 403; aluno pendente 403 “Acesso negado”; representante que também é aluno aprovado 200. `POST /avisos/notificacoes/dispositivos` sem token 401. Status: ✅ PASSOU.
 
-#### CT-HU024-API-005 — Dados da notificação sempre atualizados (RN-009)
+#### CT-HU024-API-009 — Cadastro e remoção do aparelho
 
-**Técnica/tipo:** Transição de estado; consistência entre fontes.
+**Resultado obtido:** aluno aprovado 201 e segundo registro do mesmo token sem duplicar; pendente, reprovado, vencido e administrador 403; token `abc` 422 “Token do aparelho inválido.”; plataforma `web` 422 “A plataforma deve ser android ou ios.”; sem token 401. Token registrado por Maria e depois por João: uma só linha, agora de João. Maria não consegue remover o aparelho de João (continua ativo); João remove (200) e remove de novo (200), com o aparelho desativado. Status: ✅ PASSOU.
 
-**Dados de entrada:** A realocado duas vezes em sequência (V1 → V3 → V2); evento e `minha-viagem` depois de cada troca.
+#### CT-HU024-API-010 — Resiliência e registro do disparo
 
-**Passos**
-
-1. Realocar A para o V3 e depois para o V2, com a distribuição manual.
-2. Consultar eventos e `minha-viagem` depois de cada troca.
-3. Comparar o ônibus citado com o da consulta.
-
-**Resultado esperado**
-
-- Duas notificações, uma por troca, a segunda citando o V2.
-- O ônibus do último evento é o mesmo de `minha-viagem`.
-- Sem gatilho, registrar o bloqueio.
-
-**Resultado obtido**
-
-- Não executado.
-- Status: ⏳ Pendente.
-
----
-
-### Seção B — Consulta, infraestrutura e entrega
-
-#### CT-HU024-API-006 — Cursor `apos_id`, limite e validação dos parâmetros
-
-**Técnica/tipo:** Análise de valor-limite; tabela de decisão; ordenação.
-
-**Dados de entrada:** `apos_id` ausente, 0, id de aviso, -1, “abc” e 1,5; `limite` 0, 1, 10, 50 e 51; 7 avisos publicados.
-
-**Passos**
-
-1. Publicar os 7 avisos e anotar os ids.
-2. Consultar cada combinação de parâmetros e registrar status, mensagem e itens.
-3. Conferir a ordem e o corte do limite.
-4. Rodar o teste unitário do serviço com um evento de realocação seguido de um aviso novo e registrar o resultado.
-
-**Resultado esperado**
-
-- `apos_id` negativo ou não numérico e `limite` fora de 1 a 50 recusados com 422 e mensagem em português.
-- `apos_id` devolve só os eventos com id maior; `limite` corta a lista; ordem do mais novo ao mais antigo.
-- Um aviso publicado depois de um evento de realocação continua sendo entregue ao cliente que já viu a realocação.
-
-**Resultado obtido**
-
-- Não executado.
-- Status: ⏳ Pendente.
-
----
-
-#### CT-HU024-API-007 — Buffer em memória: capacidade, reinício e vários processos
-
-**Técnica/tipo:** Resiliência; partição por estado do buffer.
-
-**Dados de entrada:** 105 avisos publicados em sequência; reinício do serviço da API; repetir com a API em dois processos (`--workers 2`).
-
-**Passos**
-
-1. Publicar 105 avisos e consultar com `limite=50` e `apos_id` variados.
-2. Reiniciar a API e consultar de novo, comparando com o banco.
-3. Subir a API com dois processos, publicar e consultar várias vezes seguidas, registrando as variações.
-
-**Resultado esperado**
-
-- Depois de 105 avisos, os eventos retornados batem com os 50 avisos mais recentes do banco.
-- Depois do reinício, a consulta reconstrói os eventos a partir do banco, sem perder nem duplicar avisos.
-- Com dois processos, todas as consultas devolvem o mesmo resultado.
-
-**Resultado obtido**
-
-- Não executado.
-- Status: ⏳ Pendente.
-
----
-
-#### CT-HU024-API-008 — Acesso e erros da consulta de notificações
-
-**Técnica/tipo:** Partição por perfil; envelope de erro.
-
-**Dados de entrada:** Sem token, token inválido, token expirado, administrador, representante e aluno aprovado em `GET /avisos/notificacoes`.
-
-**Passos**
-
-1. Consultar com cada token e sem token.
-2. Registrar status, `code` e mensagem de cada resposta.
-3. Conferir que nenhuma consulta altera o banco.
-
-**Resultado esperado**
-
-- 401 `UNAUTHORIZED` com mensagem em português para token ausente, inválido ou expirado.
-- Os perfis autenticados recebem o que a regra de destinatários definir.
-- A consulta é só leitura.
-
-**Resultado obtido**
-
-- Não executado.
-- Status: ⏳ Pendente.
-
----
-
-#### CT-HU024-API-009 — Push nativo e retenção com o aparelho offline
-
-**Técnica/tipo:** Verificação de existência de recurso; lacuna conhecida.
-
-**Dados de entrada:** Aviso publicado com o aparelho do aluno offline; busca no OpenAPI e no banco de endpoint e tabela para o token do dispositivo e de integração com Firebase ou APNs.
-
-**Passos**
-
-1. Procurar no OpenAPI um endpoint para registrar o token do dispositivo e verificar se existe tabela correspondente.
-2. Procurar no código e no ambiente a configuração de Firebase ou APNs.
-3. Publicar um aviso com o aparelho offline e, depois, ligá-lo, registrando o que chega.
-
-**Resultado esperado**
-
-- Existe cadastro do token do dispositivo por aluno e o envio é feito ao serviço de mensageria (Firebase ou APNs).
-- Com o aparelho offline, o serviço retém a mensagem e a entrega quando a conexão volta.
-- Sem essas peças, registrar a lacuna.
-
-**Resultado obtido**
-
-- Não executado.
-- Status: ⏳ Pendente.
-
----
+**Resultado obtido:** com um aparelho “morto” de Maria e um “falha” de João, a publicação respondeu 201; o aparelho morto foi desativado (`DeviceNotRegistered`); as duas falhas ficaram como `FALHOU` em `notificacao_envio`. Com o serviço de mensageria respondendo 503, a publicação respondeu 201, o aviso está no mural e os envios ficaram `FALHOU` com “O serviço de mensageria respondeu 503.”. Totais no banco depois da suíte: 10 notificações e 25 envios (15 `ENVIADO`, 6 `FALHOU`, 4 `SEM_DISPOSITIVO`). Status: ✅ PASSOU.
 
 ## Rastreabilidade
 
-| Critério/regra | Casos API | Complemento |
-| --- | --- | --- |
-| AC-01 — aviso e alteração de alocação disparam | API-001, API-004 | UI-002, UI-004 |
-| Edição e inativação não notificam | API-003 | UI-009 |
-| Destinatários (decisão 6) | API-002, API-008 | UI-008 |
-| AC-02, AC-04 / FA-001 — push, app fechado e offline | API-009 | UI-005, UI-006 |
-| AC-06 / RN-009 — dados atualizados | API-005 | UI-004 |
-| RNF-014 — confiabilidade | API-006, API-007, API-009 | UI-009 |
+| Critério/regra | Casos |
+| --- | --- |
+| AC-01 — disparo por aviso e por alteração de alocação | API-001, API-004 |
+| AC-02 e AC-04 — push com o app fechado e retenção offline | API-009, API-010 (serviço); UI-005 e UI-006 (aparelho) |
+| AC-03 — dados para abrir a tela correta | API-001, API-004 (`data` da mensagem) |
+| AC-06 / RN-009 — dados atualizados | API-005 |
+| Decisões 4, 6 e 7 do PO | API-004, API-002, API-003 |
+| RNF-014 — confiabilidade | API-007, API-010 |
 
 ## Defeitos encontrados
 
-| Caso | Defeito ou dependência | Issue |
-| --- | --- | --- |
-| — | Nenhuma execução realizada. Os riscos de leitura estão no [guia de execução da API](../api/README.md) e não são defeitos reproduzidos. | — |
+Nenhum defeito do produto nesta execução. Os defeitos da execução de 25/11/2026 sobre o PR #383 ([#548](https://github.com/GOUOCE/GOUCE-app/issues/548), [#549](https://github.com/GOUOCE/GOUCE-app/issues/549), [#550](https://github.com/GOUOCE/GOUCE-app/issues/550)) estão corrigidos neste build (CT-002, CT-006 e CT-007).
 
-## Observações gerais
+## Limites desta execução
 
-- As lacunas conhecidas (push nativo, gatilho de realocação, filtro de destinatários no servidor) vêm da [decisão do PO na #539](https://github.com/GOUOCE/GOUCE-app/issues/539) e estão detalhadas no README do BDD; ficam como casos que tendem a falhar, para o resultado real ficar registrado.
-- O ambiente integrado precisa da migration de avisos renumerada, como descrito na [suíte da HU-023](../../HU-023/api/API-HU-023.md).
-- Referências: [requisitos, seção 7.8](../../../../../docs/requisitos.md), [BDD do épico 07](../../../../../bdd/features/epico-07/README.md) e as [decisões do PO na #539](https://github.com/GOUOCE/GOUCE-app/issues/539).
-- Nenhum caso foi executado nesta entrega; a leitura do código não aprova caso.
+- O envio real pelo Firebase e pelo APNs, a exibição com o aplicativo fechado e a retenção com o aparelho offline só se verificam em aparelho físico com build de desenvolvimento e credenciais; aqui o serviço de mensageria é um servidor falso. Ver o [guia de configuração](../../../../../docs/notificacoes-push.md) e os casos de UI 005 e 006.
+- Não foi medida a latência do Expo Push, nem a entrega de recibos (`getReceipts`): o app trata apenas o resultado imediato do envio.

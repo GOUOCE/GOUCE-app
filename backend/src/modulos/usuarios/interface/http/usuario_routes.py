@@ -895,6 +895,10 @@ async def obter_meu_perfil(
         return perfil.model_copy(update={"acesso_expirado": bool(current_user.get("access_expired"))})
     except HTTPException:
         raise
+    except ValidationError:
+        # Dado gravado que não cabe no contrato de saída não é erro de regra de negócio (issue #555).
+        logger.exception("Falha ao montar a resposta do perfil do aluno")
+        raise HTTPException(status_code=500, detail="Erro interno ao consultar o perfil")
     except ValueError as error:
         if "não encontrado" in str(error).lower():
             raise HTTPException(status_code=404, detail="Usuário não encontrado")
@@ -1119,7 +1123,7 @@ async def atualizar_meu_perfil(
         return use_case.execute(user_id, data)
     except AtualizarAlunoValidationError as error:
         return _error_response(
-            status_code=400,
+            status_code=getattr(error, "status_code", 400),
             code="VALIDATION_ERROR",
             message="Dados inválidos",
             details=[{"field": error.field, "message": str(error)}],
