@@ -24,8 +24,8 @@ const mockRouterPush = jest.fn();
 const mockRouterBack = jest.fn();
 const mockRouterReplace = jest.fn();
 const mockRouterCanGoBack = jest.fn(() => true);
-const mockUpdateUser = jest.fn(async () => undefined);
-const mockSwitchRole = jest.fn(async () => undefined);
+const mockUpdateUser = jest.fn(async (_data: Record<string, unknown>) => undefined);
+const mockSwitchRole = jest.fn(async (_targetRole: string, _toastMessage?: string) => undefined);
 const mockSignOut = jest.fn(async () => undefined);
 
 let mockSearchParams: {
