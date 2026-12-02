@@ -461,6 +461,49 @@ export function mapearRespostaListaEmbarque(dto: ListaEmbarqueApiResponse): List
   };
 }
 
+type ResultadoSincronizacao = { sincronizados: number; restantes: number };
+
+let sincronizacaoEmCurso: Promise<ResultadoSincronizacao> | null = null;
+
+async function executarSincronizacaoFrequencias(): Promise<ResultadoSincronizacao> {
+  const fila = await lerFilaPendente();
+  if (fila.length === 0) {
+    return { sincronizados: 0, restantes: 0 };
+  }
+
+  const apiPatch = (api as any)?.patch;
+  if (typeof apiPatch !== 'function') {
+    return { sincronizados: 0, restantes: fila.length };
+  }
+
+  let sincronizados = 0;
+  const pendentesRestantes: RegistroFrequenciaPendente[] = [];
+
+  for (const item of fila) {
+    try {
+      await apiPatch('/alocacao-diaria/lista-embarque/frequencia', {
+        data: item.data,
+        rota_id: item.rotaId,
+        agendamento_id: item.agendamentoId,
+        status_presenca: item.statusPresenca,
+      });
+      sincronizados += 1;
+    } catch (erro: any) {
+      if (!erro?.response || (typeof erro?.response?.status === 'number' && erro.response.status >= 500)) {
+        pendentesRestantes.push(item);
+      }
+      // Rejeições HTTP permanentes (4xx/business) removem o item obsoleto da fila offline.
+    }
+  }
+
+  await gravarFilaPendente(pendentesRestantes);
+  sincronizarCachePendenteComFila(pendentesRestantes);
+  return {
+    sincronizados,
+    restantes: pendentesRestantes.length,
+  };
+}
+
 /**
  * Camada de serviço integrada à API real da Lista de Embarque (HU-018).
  */
@@ -590,42 +633,13 @@ export const listaEmbarqueService = {
     sincronizados: number;
     restantes: number;
   }> {
-    const fila = await lerFilaPendente();
-    if (fila.length === 0) {
-      return { sincronizados: 0, restantes: 0 };
-    }
-
-    const apiPatch = (api as any)?.patch;
-    if (typeof apiPatch !== 'function') {
-      return { sincronizados: 0, restantes: fila.length };
-    }
-
-    let sincronizados = 0;
-    const pendentesRestantes: RegistroFrequenciaPendente[] = [];
-
-    for (const item of fila) {
-      try {
-        await apiPatch('/alocacao-diaria/lista-embarque/frequencia', {
-          data: item.data,
-          rota_id: item.rotaId,
-          agendamento_id: item.agendamentoId,
-          status_presenca: item.statusPresenca,
-        });
-        sincronizados += 1;
-      } catch (erro: any) {
-        if (!erro?.response || (typeof erro?.response?.status === 'number' && erro.response.status >= 500)) {
-          pendentesRestantes.push(item);
-        }
-        // Rejeições HTTP permanentes (4xx/business) removem o item obsoleto da fila offline.
-      }
-    }
-
-    await gravarFilaPendente(pendentesRestantes);
-    sincronizarCachePendenteComFila(pendentesRestantes);
-    return {
-      sincronizados,
-      restantes: pendentesRestantes.length,
-    };
+    // Uma só sincronização por vez: o polling, a reconexão e o recheque da faixa
+    // podem disparar juntos e reenviariam a mesma fila.
+    if (sincronizacaoEmCurso) return sincronizacaoEmCurso;
+    sincronizacaoEmCurso = executarSincronizacaoFrequencias().finally(() => {
+      sincronizacaoEmCurso = null;
+    });
+    return sincronizacaoEmCurso;
   },
 
   async limparCacheFrequencia(): Promise<void> {
