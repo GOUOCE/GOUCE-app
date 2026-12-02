@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authService, User } from '../services/authService';
 import { limparCacheAgendamentos } from '../services/agendamentoService';
 import { calcularStatusAluno } from '../utils/statusAluno';
+import { removerRegistroPush } from '../services/registroPush';
 
 export type UserRole = 'ALUNO' | 'MOTORISTA' | 'ADMINISTRADOR';
 
@@ -190,6 +191,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     encerrandoSessao.current = true;
+    // HU-024: o aparelho deixa de receber as notificações desta conta (precisa do token ainda válido).
+    await removerRegistroPush();
     await AsyncStorage.removeItem('@GOUOCE:token');
     await AsyncStorage.removeItem('@GOUOCE:refreshToken');
     await AsyncStorage.removeItem('@GOUOCE:user');

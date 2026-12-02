@@ -1,6 +1,18 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 
 from src.shared.infrastructure.db import Base
 
@@ -63,4 +75,81 @@ class NotificacaoORM(Base):
         default=lambda: datetime.now(timezone.utc),
         server_default=text("CURRENT_TIMESTAMP"),
         index=True,
+    )
+    # Dia da viagem, nas notificações de realocação (abre a Consulta de Alocação do dia).
+    data_referencia = Column(Date, nullable=True)
+
+
+class DispositivoPushORM(Base):
+    """Aparelho do aluno registrado para receber notificações push (HU-024).
+
+    O `token` é do serviço de mensageria (Expo Push, que entrega por FCM ou APNs) e pertence a
+    um aparelho; se outra conta entrar no mesmo aparelho, o token passa para ela.
+    """
+
+    __tablename__ = "dispositivo_push"
+    __table_args__ = (
+        CheckConstraint("plataforma IN ('android', 'ios')", name="ck_dispositivo_push_plataforma"),
+        UniqueConstraint("token", name="uq_dispositivo_push_token"),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    usuario_id = Column(
+        Integer,
+        ForeignKey("usuario.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    token = Column(String(255), nullable=False)
+    plataforma = Column(String(20), nullable=False)
+    ativo = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    data_criacao = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
+    )
+    data_atualizacao = Column(DateTime(timezone=True), nullable=True)
+
+
+class NotificacaoEnvioORM(Base):
+    """Registro de cada disparo ao serviço de mensageria (RNF-014).
+
+    Guarda o evento, o aluno destinatário e o resultado; `SEM_DISPOSITIVO` marca o aluno
+    elegível que ainda não registrou aparelho (ele vê o aviso ao abrir o mural).
+    """
+
+    __tablename__ = "notificacao_envio"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('ENVIADO', 'FALHOU', 'SEM_DISPOSITIVO')",
+            name="ck_notificacao_envio_status",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    notificacao_id = Column(
+        Integer,
+        ForeignKey("notificacao.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    usuario_id = Column(
+        Integer,
+        ForeignKey("usuario.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    dispositivo_id = Column(
+        Integer,
+        ForeignKey("dispositivo_push.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    status = Column(String(20), nullable=False)
+    detalhe = Column(Text, nullable=True)
+    data_envio = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=text("CURRENT_TIMESTAMP"),
     )

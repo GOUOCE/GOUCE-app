@@ -1,6 +1,7 @@
 import React from 'react';
 import { Stack, Redirect } from 'expo-router';
 import { useAuth } from '@contexts/AuthContext';
+import { MonitorNotificacoesAluno } from '@/components/notificacoes/MonitorNotificacoesAluno';
 
 export default function StudentLayout() {
   const { user, isLoading } = useAuth();
@@ -27,15 +28,19 @@ export default function StudentLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="agendamento-detalhes" />
-      <Stack.Screen name="agendar-transporte" />
-      <Stack.Screen name="editar-perfil" />
-      <Stack.Screen name="alterar-email" />
-      <Stack.Screen name="carteirinha-digital" />
-      <Stack.Screen name="renovar-vinculo" />
-      <Stack.Screen name="status-cadastro" />
-    </Stack>
+    <>
+      {/* Notificações push do aluno (HU-024): permissão, registro do aparelho e abertura pelo toque */}
+      <MonitorNotificacoesAluno />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="agendamento-detalhes" />
+        <Stack.Screen name="agendar-transporte" />
+        <Stack.Screen name="editar-perfil" />
+        <Stack.Screen name="alterar-email" />
+        <Stack.Screen name="carteirinha-digital" />
+        <Stack.Screen name="renovar-vinculo" />
+        <Stack.Screen name="status-cadastro" />
+      </Stack>
+    </>
   );
 }
