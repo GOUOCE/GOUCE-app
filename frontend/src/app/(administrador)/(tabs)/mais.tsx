@@ -118,9 +118,9 @@ export default function MaisMenuScreen() {
           <View style={styles.divider} />
           <SectionItem
             icon={Bell}
-            title="Notificações"
-            subtitle="Gerenciar avisos e comunicados globais"
-            onPress={() => router.push('/(administrador)/notificacoes' as any)}
+            title="Mural de Avisos"
+            subtitle="Publicar e gerenciar comunicados para os alunos"
+            onPress={() => router.push('/(administrador)/avisos' as any)}
           />
         </View>
       </View>

@@ -1,0 +1,369 @@
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+
+import FormularioAvisoScreen from '../../app/(administrador)/avisos/formulario';
+import MuralAvisosAdminScreen from '../../app/(administrador)/avisos/index';
+import MuralAvisosAlunoScreen from '../../app/(aluno)/(tabs)/avisos';
+import { avisoService, type AvisoItem } from '@/services/avisoService';
+
+const renderer = jest.requireActual<any>('react-test-renderer');
+
+const mockPush = jest.fn();
+const mockReplace = jest.fn();
+const mockBack = jest.fn();
+let mockParams: Record<string, string> = {};
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack, canGoBack: () => true }),
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: (effect: () => void) =>
+    jest.requireActual<typeof React>('react').useEffect(effect, [effect]),
+}));
+
+jest.mock('react-native-paper', () => {
+  const R = jest.requireActual<typeof React>('react');
+  const TextInput: any = (props: any) => R.createElement('TextInput', props);
+  TextInput.Icon = (props: any) => R.createElement('TextInputIcon', props);
+  return {
+    Text: (props: any) => R.createElement('Text', props),
+    TextInput,
+    Button: (props: any) => R.createElement('Button', props, props.children),
+  };
+});
+
+jest.mock('lucide-react-native', () => ({
+  ChevronLeft: 'ChevronLeft',
+  Plus: 'Plus',
+  Search: 'Search',
+  X: 'X',
+  Pencil: 'Pencil',
+  Trash2: 'Trash2',
+}));
+
+jest.mock('@/components/ui/AppPopup', () => ({
+  AppPopup: (props: any) => jest.requireActual<typeof React>('react').createElement('AppPopup', props),
+}));
+
+jest.mock('@/services/avisoService', () => ({
+  avisoService: {
+    listarAvisos: jest.fn(),
+    publicarAviso: jest.fn(),
+    editarAviso: jest.fn(),
+    inativarAviso: jest.fn(),
+  },
+}));
+
+const svc = avisoService as jest.Mocked<typeof avisoService>;
+
+const AVISO_A: AvisoItem = {
+  id: 1,
+  titulo: 'Alteração no horário da Rota Centro - UFC',
+  descricao: 'A saída de amanhã será às 06:45 por manutenção.',
+  autorId: 1,
+  dataCriacao: '2026-12-02T13:10:00Z',
+  dataAtualizacao: null,
+};
+const AVISO_B: AvisoItem = {
+  id: 2,
+  titulo: 'Manutenção do ônibus ABC1D23',
+  descricao: '<b>negrito</b> não é interpretado',
+  autorId: 1,
+  dataCriacao: '2026-12-01T10:00:00Z',
+  dataAtualizacao: '2026-12-02T10:00:00Z',
+};
+
+let raiz: any = null;
+
+async function montar(elemento: React.ReactElement) {
+  await renderer.act(async () => {
+    raiz = renderer.create(elemento);
+  });
+  await esperar();
+}
+
+async function esperar() {
+  await renderer.act(async () => {
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  });
+}
+
+const porId = (id: string) =>
+  raiz.root.findAll((n: any) => typeof n.type === 'string' && n.props.testID === id)[0];
+
+const textos = () =>
+  raiz.root
+    .findAll((n: any) => n.type === 'Text')
+    .map((n: any) => [].concat(n.props.children ?? []).join(''));
+
+const popup = () => raiz.root.findAll((n: any) => n.type === 'AppPopup')[0]?.props;
+
+async function digitar(id: string, valor: string) {
+  await renderer.act(async () => {
+    porId(id).props.onChangeText(valor);
+  });
+}
+
+async function tocar(id: string) {
+  // Botões e TouchableOpacity: o nó que carrega o onPress e o testID.
+  const alvo = raiz.root.findAll(
+    (n: any) => n.props?.testID === id && typeof n.props.onPress === 'function',
+  )[0];
+  await renderer.act(async () => {
+    alvo.props.onPress();
+  });
+  await esperar();
+}
+
+describe('Mural de Avisos - telas (HU-023)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockParams = {};
+    svc.listarAvisos.mockResolvedValue([AVISO_A, AVISO_B]);
+  });
+
+  afterEach(async () => {
+    if (raiz) {
+      const alvo = raiz;
+      raiz = null;
+      await renderer.act(async () => alvo.unmount());
+    }
+  });
+
+  describe('Formulário de novo aviso', () => {
+    it('bloqueia a publicação com campos vazios e destaca os dois', async () => {
+      await montar(<FormularioAvisoScreen />);
+
+      await tocar('aviso-publicar');
+
+      expect(svc.publicarAviso).not.toHaveBeenCalled();
+      expect(porId('aviso-titulo-erro').props.children).toBe('Título é obrigatório.');
+      expect(porId('aviso-descricao-erro').props.children).toBe('Descrição é obrigatória.');
+      expect(porId('aviso-titulo').props.error).toBe(true);
+    });
+
+    it('trata campo só com espaços como vazio', async () => {
+      await montar(<FormularioAvisoScreen />);
+      await digitar('aviso-titulo', '     ');
+      await digitar('aviso-descricao', 'Descrição válida do aviso');
+
+      await tocar('aviso-publicar');
+
+      expect(svc.publicarAviso).not.toHaveBeenCalled();
+      expect(porId('aviso-titulo-erro').props.children).toBe('Título é obrigatório.');
+    });
+
+    it.each([
+      ['título com 2', 'ab', 'Descrição válida', 'aviso-titulo-erro', 'O título deve ter pelo menos 3 caracteres.'],
+      ['título com 151', 'a'.repeat(151), 'Descrição válida', 'aviso-titulo-erro', 'O título deve ter no máximo 150 caracteres.'],
+      ['descrição com 2', 'Título válido', 'ab', 'aviso-descricao-erro', 'A descrição deve ter pelo menos 3 caracteres.'],
+      ['descrição com 2001', 'Título válido', 'a'.repeat(2001), 'aviso-descricao-erro', 'A descrição deve ter no máximo 2000 caracteres.'],
+    ])('recusa %s caracteres com a mensagem do requisito', async (_n, titulo, descricao, erroId, mensagem) => {
+      await montar(<FormularioAvisoScreen />);
+      await digitar('aviso-titulo', titulo);
+      await digitar('aviso-descricao', descricao);
+
+      await tocar('aviso-publicar');
+
+      expect(svc.publicarAviso).not.toHaveBeenCalled();
+      expect(porId(erroId).props.children).toBe(mensagem);
+    });
+
+    it('não corta o texto colado: o campo guarda tudo e o contador passa do limite', async () => {
+      await montar(<FormularioAvisoScreen />);
+      await digitar('aviso-titulo', 'a'.repeat(151));
+
+      expect(porId('aviso-titulo').props.value).toHaveLength(151);
+      expect(porId('aviso-titulo').props.maxLength).toBeUndefined();
+      expect(textos()).toContain('151/150');
+    });
+
+    it('publica com os textos limpos, mostra "Aviso publicado com sucesso" e volta à lista', async () => {
+      svc.publicarAviso.mockResolvedValue(AVISO_A);
+      await montar(<FormularioAvisoScreen />);
+      await digitar('aviso-titulo', '  Alteração no horário  ');
+      await digitar('aviso-descricao', '  A saída será às 06:45.  ');
+
+      await tocar('aviso-publicar');
+
+      expect(svc.publicarAviso).toHaveBeenCalledWith({
+        titulo: 'Alteração no horário',
+        descricao: 'A saída será às 06:45.',
+      });
+      expect(popup().visible).toBe(true);
+      expect(popup().message).toBe('Aviso publicado com sucesso');
+
+      await renderer.act(async () => popup().onConfirm());
+      expect(mockReplace).toHaveBeenCalledWith('/(administrador)/avisos');
+    });
+
+    it('publica uma só vez quando o botão é tocado duas vezes seguidas', async () => {
+      let liberar: (valor: AvisoItem) => void = () => undefined;
+      svc.publicarAviso.mockReturnValue(new Promise<AvisoItem>((resolve) => (liberar = resolve)));
+      await montar(<FormularioAvisoScreen />);
+      await digitar('aviso-titulo', 'Título válido');
+      await digitar('aviso-descricao', 'Descrição válida');
+
+      await renderer.act(async () => {
+        porId('aviso-publicar').props.onPress();
+        porId('aviso-publicar').props.onPress();
+      });
+      await renderer.act(async () => liberar(AVISO_A));
+      await esperar();
+
+      expect(svc.publicarAviso).toHaveBeenCalledTimes(1);
+    });
+
+    it('mantém o texto digitado e avisa quando a API falha', async () => {
+      svc.publicarAviso.mockRejectedValue({ message: 'Network Error' });
+      await montar(<FormularioAvisoScreen />);
+      await digitar('aviso-titulo', 'Título válido');
+      await digitar('aviso-descricao', 'Descrição válida');
+
+      await tocar('aviso-publicar');
+
+      expect(popup().type).toBe('error');
+      expect(popup().title).toBe('Erro de Conexão');
+      expect(porId('aviso-titulo').props.value).toBe('Título válido');
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it('pede confirmação ao voltar com texto não publicado', async () => {
+      await montar(<FormularioAvisoScreen />);
+      await digitar('aviso-titulo', 'Rascunho');
+
+      await tocar('aviso-voltar');
+
+      expect(popup().title).toBe('Sair desta tela?');
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Formulário de edição', () => {
+    beforeEach(() => {
+      mockParams = { id: '1' };
+    });
+
+    it('abre com o aviso preenchido e salva a alteração', async () => {
+      svc.editarAviso.mockResolvedValue({ ...AVISO_A, descricao: 'A saída de amanhã será às 07:00.' });
+      await montar(<FormularioAvisoScreen />);
+
+      expect(porId('aviso-titulo').props.value).toBe(AVISO_A.titulo);
+      await digitar('aviso-descricao', 'A saída de amanhã será às 07:00.');
+      await tocar('aviso-publicar');
+
+      expect(svc.editarAviso).toHaveBeenCalledWith(1, {
+        titulo: AVISO_A.titulo,
+        descricao: 'A saída de amanhã será às 07:00.',
+      });
+      expect(popup().message).toBe('Aviso atualizado com sucesso');
+    });
+
+    it('avisa quando o aviso já foi inativado e volta para a lista', async () => {
+      svc.listarAvisos.mockResolvedValue([AVISO_B]);
+      await montar(<FormularioAvisoScreen />);
+
+      expect(popup().title).toBe('Aviso não encontrado');
+      await renderer.act(async () => popup().onConfirm());
+      expect(mockReplace).toHaveBeenCalledWith('/(administrador)/avisos');
+    });
+  });
+
+  describe('Lista do administrador', () => {
+    it('mostra os avisos com título, descrição e ações de editar e inativar', async () => {
+      await montar(<MuralAvisosAdminScreen />);
+
+      const t = textos();
+      expect(t).toContain(AVISO_A.titulo);
+      expect(t).toContain(AVISO_A.descricao);
+      expect(t).toContain('<b>negrito</b> não é interpretado'); // texto puro
+      expect(t.some((x: string) => x.includes('Publicado em 02/12/2026 às 10:10'))).toBe(true);
+      expect(t.some((x: string) => x.includes('Editado em 02/12/2026 às 07:00'))).toBe(true);
+      expect(porId('aviso-editar-1')).toBeDefined();
+      expect(porId('aviso-inativar-2')).toBeDefined();
+    });
+
+    it('mostra o estado vazio quando não há avisos', async () => {
+      svc.listarAvisos.mockResolvedValue([]);
+      await montar(<MuralAvisosAdminScreen />);
+
+      expect(porId('avisos-vazio').props.children).toBe('Nenhum aviso publicado.');
+    });
+
+    it('abre o formulário de novo aviso e o de edição', async () => {
+      await montar(<MuralAvisosAdminScreen />);
+
+      await tocar('avisos-novo');
+      await tocar('aviso-editar-2');
+
+      expect(mockPush).toHaveBeenNthCalledWith(1, '/(administrador)/avisos/formulario');
+      expect(mockPush).toHaveBeenNthCalledWith(2, {
+        pathname: '/(administrador)/avisos/formulario',
+        params: { id: '2' },
+      });
+    });
+
+    it('inativa depois de confirmar, recarrega a lista e avisa o sucesso', async () => {
+      svc.inativarAviso.mockResolvedValue(undefined);
+      await montar(<MuralAvisosAdminScreen />);
+
+      await tocar('aviso-inativar-2');
+      expect(popup().title).toBe('Inativar aviso?');
+      expect(svc.inativarAviso).not.toHaveBeenCalled();
+
+      svc.listarAvisos.mockResolvedValue([AVISO_A]);
+      await renderer.act(async () => popup().onConfirm());
+      await esperar();
+
+      expect(svc.inativarAviso).toHaveBeenCalledWith(2);
+      expect(popup().message).toBe('Aviso inativado com sucesso');
+      expect(textos()).not.toContain(AVISO_B.titulo);
+    });
+
+    it('não inativa quando a confirmação é cancelada', async () => {
+      await montar(<MuralAvisosAdminScreen />);
+      await tocar('aviso-inativar-1');
+
+      await renderer.act(async () => popup().onDismiss());
+
+      expect(svc.inativarAviso).not.toHaveBeenCalled();
+      expect(popup().visible).toBe(false);
+    });
+
+    it('mostra erro de conexão e oferece tentar de novo quando a lista falha', async () => {
+      svc.listarAvisos.mockRejectedValue({ message: 'Network Error' });
+      await montar(<MuralAvisosAdminScreen />);
+
+      expect(popup().title).toBe('Erro de Conexão');
+      expect(porId('avisos-tentar-novamente')).toBeDefined();
+    });
+  });
+
+  describe('Mural do aluno', () => {
+    it('mostra os avisos ativos sem ações de gerenciamento', async () => {
+      await montar(<MuralAvisosAlunoScreen />);
+
+      expect(textos()).toContain(AVISO_A.titulo);
+      expect(textos()).toContain(AVISO_B.titulo);
+      expect(raiz.root.findAll((n: any) => n.props?.testID === 'aviso-editar-1')).toHaveLength(0);
+      expect(raiz.root.findAll((n: any) => n.props?.testID === 'aviso-inativar-1')).toHaveLength(0);
+    });
+
+    it('informa que não há avisos quando o mural está vazio', async () => {
+      svc.listarAvisos.mockResolvedValue([]);
+      await montar(<MuralAvisosAlunoScreen />);
+
+      expect(porId('mural-vazio').props.children).toBe('Não há avisos no momento.');
+    });
+
+    it('mostra o erro e recarrega ao tentar de novo', async () => {
+      svc.listarAvisos.mockRejectedValueOnce({ message: 'Network Error' });
+      await montar(<MuralAvisosAlunoScreen />);
+      expect(porId('mural-erro')).toBeDefined();
+
+      svc.listarAvisos.mockResolvedValue([AVISO_A]);
+      await tocar('mural-tentar-novamente');
+
+      expect(textos()).toContain(AVISO_A.titulo);
+    });
+  });
+});
