@@ -2,6 +2,7 @@ import json
 from collections import defaultdict
 from datetime import date, timedelta
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from src.modulos.agendamentos.model.entities.agendamento import AgendamentoORM
@@ -287,6 +288,10 @@ class AlocacaoService:
         # RN-004: o histórico de períodos anteriores não pode ser alterado (issue #542).
         if payload.data < self._hoje():
             raise DistribuicaoError(MENSAGEM_DIA_PASSADO)
+        # Issue #586: serializa confirmações simultâneas do mesmo dia. O lock dura
+        # até o commit/rollback; a segunda chamada espera e então substitui a
+        # distribuição já gravada, sem violar uq_alocacao_diaria_onibus.
+        self._travar_dia(payload.data)
         excedentes_globais: list[dict] = []
         if payload.modo == "automatico":
             preview = self.preview(payload.data)
@@ -320,6 +325,12 @@ class AlocacaoService:
             "alocacoes": alocacoes,
             "excedentes_globais": excedentes_globais,
         }
+
+    def _travar_dia(self, target: date) -> None:
+        self.session.execute(
+            text("SELECT pg_advisory_xact_lock(:chave)"),
+            {"chave": 7_100_000_000 + target.toordinal()},
+        )
 
     def _buses(self) -> list[OnibusDisponivel]:
         buses = self.session.query(OnibusORM).filter(OnibusORM.ativo.is_(True)).all()
