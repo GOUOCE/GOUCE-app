@@ -214,6 +214,7 @@ export default function FormularioAvisoScreen() {
                     multiline
                     error={!!errors.titulo}
                     testID="aviso-titulo"
+                    contentStyle={styles.conteudoTitulo}
                     style={[styles.input, styles.inputTitulo]}
                   />
                 )}
@@ -294,6 +295,8 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#fff' },
   // Altura fixa: o texto longo rola por dentro do campo e não empurra nem vaza do layout
   inputTitulo: { height: 96 },
+  // Aproxima o primeiro texto do rótulo na borda (só no título; a descrição fica como está)
+  conteudoTitulo: { paddingTop: 8, paddingBottom: 8 },
   inputDescricao: { height: 220 },
   rodapeCampo: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, gap: 8 },
   erro: { flex: 1, color: '#B00020', fontSize: 12 },
