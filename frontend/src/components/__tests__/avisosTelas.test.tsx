@@ -352,7 +352,54 @@ describe('Mural de Avisos - telas (HU-023)', () => {
       svc.listarAvisos.mockResolvedValue([]);
       await montar(<MuralAvisosAlunoScreen />);
 
-      expect(porId('mural-vazio').props.children).toBe('Não há avisos no momento.');
+      expect(porId('mural-vazio').props.children).toBe('Nenhum aviso publicado no momento.');
+    });
+
+    it('mostra sozinho o aviso publicado depois, sem recarregar, e mantém a lista se a atualização falhar', async () => {
+      jest.useFakeTimers();
+      try {
+        svc.listarAvisos.mockResolvedValue([AVISO_B]);
+        await montar(<MuralAvisosAlunoScreen />);
+        expect(textos()).not.toContain(AVISO_A.titulo);
+
+        svc.listarAvisos.mockResolvedValue([AVISO_A, AVISO_B]);
+        await renderer.act(async () => {
+          jest.advanceTimersByTime(8000);
+        });
+        await esperar();
+        expect(textos()).toContain(AVISO_A.titulo);
+
+        svc.listarAvisos.mockRejectedValue({ message: 'Network Error' });
+        await renderer.act(async () => {
+          jest.advanceTimersByTime(8000);
+        });
+        await esperar();
+        expect(textos()).toContain(AVISO_A.titulo); // sem trocar a lista por erro
+        expect(raiz.root.findAll((n: any) => n.props?.testID === 'mural-erro')).toHaveLength(0);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('busca por título na API depois que a pessoa para de digitar', async () => {
+      jest.useFakeTimers();
+      try {
+        await montar(<MuralAvisosAlunoScreen />);
+        svc.listarAvisos.mockClear();
+        svc.listarAvisos.mockResolvedValue([AVISO_B]);
+
+        await digitar('mural-busca', 'manut');
+        await renderer.act(async () => {
+          jest.advanceTimersByTime(400);
+        });
+        await esperar();
+
+        expect(svc.listarAvisos).toHaveBeenCalledWith('manut');
+        expect(textos()).toContain(AVISO_B.titulo);
+        expect(textos()).not.toContain(AVISO_A.titulo);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('mostra o erro e recarrega ao tentar de novo', async () => {

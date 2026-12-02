@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text, TextInput } from 'react-native-paper';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronLeft, Plus, Search, X } from 'lucide-react-native';
@@ -118,8 +118,6 @@ export default function MuralAvisosAdminScreen() {
     });
   };
 
-  const semResultado = !carregando && !falhou && avisos.length === 0;
-
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -147,43 +145,46 @@ export default function MuralAvisosAdminScreen() {
         onDismiss={closePopup}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.searchContainer}>
-          <TextInput
-            placeholder="Buscar por título"
-            value={busca}
-            onChangeText={setBusca}
-            mode="outlined"
-            dense
-            outlineStyle={styles.searchOutline}
-            left={<TextInput.Icon icon={() => <Search size={20} color="#666" />} />}
-            right={
-              busca ? (
-                <TextInput.Icon icon={() => <X size={18} color="#666" />} onPress={() => setBusca('')} />
-              ) : undefined
-            }
-            style={styles.searchInput}
-          />
-        </View>
-
-        {carregando && avisos.length === 0 && <ActivityIndicator style={styles.carregando} color="#3e5f90" />}
-
-        {avisos.map((aviso) => (
-          <CardAviso key={aviso.id} aviso={aviso} onEditar={editar} onInativar={inativar} />
-        ))}
-
-        {semResultado && (
-          <Text style={styles.emptyText} testID="avisos-vazio">
-            {buscaAplicada ? 'Nenhum aviso encontrado para a busca.' : 'Nenhum aviso publicado.'}
-          </Text>
-        )}
-
-        {falhou && (
-          <TouchableOpacity onPress={carregar} style={styles.tentarNovamente} testID="avisos-tentar-novamente">
-            <Text style={styles.novoText}>Tentar novamente</Text>
-          </TouchableOpacity>
-        )}
-      </ScrollView>
+      <FlatList
+        data={avisos}
+        keyExtractor={(aviso) => String(aviso.id)}
+        renderItem={({ item }) => <CardAviso aviso={item} onEditar={editar} onInativar={inativar} />}
+        ListHeaderComponent={
+          <View style={styles.searchContainer}>
+            <TextInput
+              placeholder="Buscar por título"
+              value={busca}
+              onChangeText={setBusca}
+              mode="outlined"
+              dense
+              outlineStyle={styles.searchOutline}
+              left={<TextInput.Icon icon={() => <Search size={20} color="#666" />} />}
+              right={
+                busca ? (
+                  <TextInput.Icon icon={() => <X size={18} color="#666" />} onPress={() => setBusca('')} />
+                ) : undefined
+              }
+              style={styles.searchInput}
+            />
+          </View>
+        }
+        ListEmptyComponent={
+          carregando ? (
+            <ActivityIndicator style={styles.carregando} color="#3e5f90" />
+          ) : falhou ? (
+            <TouchableOpacity onPress={carregar} style={styles.tentarNovamente} testID="avisos-tentar-novamente">
+              <Text style={styles.novoText}>Tentar novamente</Text>
+            </TouchableOpacity>
+          ) : (
+            <Text style={styles.emptyText} testID="avisos-vazio">
+              {buscaAplicada ? 'Nenhum aviso encontrado para a busca.' : 'Nenhum aviso publicado.'}
+            </Text>
+          )
+        }
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      />
     </View>
   );
 }
