@@ -25,7 +25,7 @@ const API_PORTA = ':8160';
 const DB = process.env.DB_CONTAINER || 'atu-criterios-db-1';
 const CHROME = process.env.CHROME || `${process.env.HOME}/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome`;
 const SENHA = 'Estresse@123';
-const SAIDA = path.join(__dirname, '..', 'evidencias-web');
+const SAIDA = path.join(path.dirname(path.resolve(process.argv[1])), '..', 'evidencias-web');
 fs.mkdirSync(SAIDA, { recursive: true });
 
 const resultados = [];
