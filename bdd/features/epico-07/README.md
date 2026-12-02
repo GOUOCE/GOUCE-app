@@ -66,9 +66,10 @@ O PO não respondeu a tempo; seguimos as sugestões ⭐ da issue #539 como regra
 - **Destinatários (item 6):** todos os alunos com cadastro aprovado e vínculo válido; cadastro pendente ou reprovado não recebe.
 - **Edição e inativação (item 7):** não geram nova notificação; só a publicação notifica.
 
-**Decididas e ainda não implementadas** (o épico ainda não está na `develop`; existe um começo nas branches `feature/hu-023-publicacao-de-avisos`, PR #382, e `feature/hu-024-mural-aluno-e-notificacoes`, PR #383, sem merge):
+**Implementadas na HU-023 (migration `90_avisos_situacao`):** edição (`PATCH /avisos/{id}`) e inativação com soft delete (`DELETE /avisos/{id}`, coluna `ativo`), com auditoria `CRIAR`, `EDITAR` e `INATIVAR` (RNF-013); o aviso inativado sai do mural e das notificações, e editar ou inativar não gera nova notificação. A tela "Mural de Avisos" do administrador (lista, busca, novo, editar e inativar) e o mural do aluno foram refeitos sobre a `develop`.
 
-- **Edição e inativação (item 1, HU-023, AC-04, AC-05 e FA-002):** a API só publica e lista (não há `PATCH` nem `DELETE`) e a tabela `aviso` não tem coluna de situação.
-- **Auditoria (item 2, RNF-013):** a publicação não grava log de auditoria.
-- **Push nativo (item 3, HU-024, AC-02, AC-04, FA-001 e RNF-014):** não há Firebase nem APNs; o aplicativo consulta a API a cada 5 segundos e só notifica com o app aberto.
-- **Alteração de alocação (item 4, HU-024, AC-01, AC-03, AC-06 e RN-009):** o serviço tem a mensagem de realocação, mas nenhuma alteração de alocação a dispara, e o toque sempre abre "Avisos" em vez da Consulta de Alocação.
+**Implementadas na HU-024 (migration `91_dispositivos_push`):**
+
+- **Push nativo (item 3, AC-02, AC-04, FA-001 e RNF-014):** o aluno aprovado registra o aparelho (`POST /avisos/notificacoes/dispositivos`) e, ao publicar um aviso, a API envia a notificação ao Expo Push Service, que a entrega por Firebase (Android) ou APNs (iOS) e a retém se o aparelho estiver offline; cada envio fica em `notificacao_envio`. O envio real exige build de desenvolvimento e credenciais (ver `docs/notificacoes-push.md`); no Expo Go e na web o app usa a consulta à API e o alerta local.
+- **Alteração de alocação (item 4, AC-01, AC-03, AC-06 e RN-009):** ao confirmar a distribuição, quem já tinha lugar e mudou de ônibus ou de rota recebe a notificação “Você foi realocado”, com o dia, o ônibus e a rota; o toque abre a Consulta de Alocação do dia e o toque no aviso abre o Mural de Avisos.
+- **Destinatários (item 6):** o servidor só entrega e só envia push a aluno com cadastro aprovado e vínculo válido.

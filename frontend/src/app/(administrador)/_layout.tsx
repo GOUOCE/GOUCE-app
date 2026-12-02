@@ -28,6 +28,7 @@ export default function AdminLayout() {
       <Stack.Screen name="frota" />
       <Stack.Screen name="motoristas" />
       <Stack.Screen name="representantes" />
+      <Stack.Screen name="avisos" />
       <Stack.Screen name="rotas-principais" />
       <Stack.Screen name="rotas-complementares" />
       <Stack.Screen name="logistica/embarque" />

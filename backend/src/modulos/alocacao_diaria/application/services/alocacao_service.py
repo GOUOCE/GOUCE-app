@@ -5,6 +5,9 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from src.modulos.agendamentos.model.entities.agendamento import AgendamentoORM
+from src.modulos.avisos.infrastructure.services.notificacao_push_service import (
+    NotificacaoPushService,
+)
 from src.modulos.crud_basicos.domain.entities.onibus import OnibusORM
 from src.modulos.motoristas.model.entities.motorista import MotoristaORM
 from src.modulos.rotas.model.entities.rota_complementar import RotaComplementarORM
@@ -41,6 +44,9 @@ class DistribuicaoError(ValueError):
 
 class AlocacaoService:
     def __init__(self, session: Session):
+        # Ids das notificações de realocação criadas na última confirmação; a rota as envia
+        # ao serviço de mensageria depois do commit.
+        self.notificacoes_realocacao: list[int] = []
         self.session = session
 
     @staticmethod
@@ -490,6 +496,7 @@ class AlocacaoService:
             (item.rota_id, item.turno): self._snapshot(item)
             for item in old
         }
+        antes = self._alocacao_por_aluno(old)
         for item in old:
             self.session.delete(item)
         self.session.flush()
@@ -512,6 +519,8 @@ class AlocacaoService:
             ]
             self.session.add(entity)
             persisted.append(entity)
+        # HU-024: quem já tinha lugar e mudou de ônibus ou de rota recebe a notificação.
+        self._registrar_realocacoes(target, antes, self._alocacao_por_aluno(persisted))
         if usuario_executor_id is None:
             return
         self.session.flush()
@@ -529,6 +538,76 @@ class AlocacaoService:
                     valor_novo=json.dumps(self._snapshot(entity), ensure_ascii=False),
                 )
             )
+
+    @staticmethod
+    def _alocacao_por_aluno(
+        alocacoes: list[AlocacaoDiariaORM],
+    ) -> dict[tuple[int, str], tuple[str, int]]:
+        """`(agendamento, turno) -> (ônibus, rota)` de quem tem lugar nas alocações."""
+        return {
+            (aluno.agendamento_id, aluno.turno): (alocacao.onibus_id, alocacao.rota_id)
+            for alocacao in alocacoes
+            for aluno in alocacao.alunos
+            if aluno.status == "ALOCADO" or aluno.status is None
+        }
+
+    def _registrar_realocacoes(
+        self,
+        target: date,
+        antes: dict[tuple[int, str], tuple[str, int]],
+        depois: dict[tuple[int, str], tuple[str, int]],
+    ) -> None:
+        """Cria uma notificação por aluno cujo ônibus ou rota mudou (RF-025, AC-01).
+
+        A primeira distribuição do dia não notifica (não há o que mudar), nem confirmar de novo
+        a mesma alocação. Cada aluno recebe uma só notificação, mesmo com ida e volta alteradas.
+        """
+        self.notificacoes_realocacao = []
+        mudancas = {
+            chave: (antes[chave], novo)
+            for chave, novo in depois.items()
+            if chave in antes and antes[chave] != novo
+        }
+        if not mudancas:
+            return
+        alunos = dict(
+            self.session.query(AgendamentoORM.id, AgendamentoORM.aluno_id)
+            .filter(AgendamentoORM.id.in_({agendamento for agendamento, _ in mudancas}))
+            .all()
+        )
+        rotas = dict(
+            self.session.query(RotaPrincipalORM.id, RotaPrincipalORM.nome)
+            .filter(RotaPrincipalORM.id.in_({novo[1] for _, novo in mudancas.values()}))
+            .all()
+        )
+        por_aluno: dict[int, list[tuple[str, tuple[str, int]]]] = defaultdict(list)
+        for (agendamento_id, turno), (_, novo) in sorted(mudancas.items(), key=lambda i: i[0][1] != "ida"):
+            aluno_id = alunos.get(agendamento_id)
+            if aluno_id is not None:
+                por_aluno[aluno_id].append((turno, novo))
+
+        servico = NotificacaoPushService(self.session)
+        eventos = []
+        for aluno_id, trechos in por_aluno.items():
+            frases = [
+                f"{'Ida' if turno == 'ida' else 'Volta'}: ônibus {onibus}, rota {rotas.get(rota, rota)}."
+                for turno, (onibus, rota) in trechos
+            ]
+            mensagem = (
+                f"Sua viagem de {target.strftime('%d/%m/%Y')} foi alterada. "
+                + " ".join(frases)
+                + " Toque para ver os detalhes."
+            )
+            eventos.append(
+                servico.registrar_realocacao(
+                    aluno_id=aluno_id,
+                    numero_onibus=trechos[0][1][0],
+                    data_referencia=target,
+                    mensagem=mensagem,
+                )
+            )
+        self.session.flush()
+        self.notificacoes_realocacao = [evento.id for evento in eventos]
 
     @staticmethod
     def _snapshot(entity: AlocacaoDiariaORM) -> dict:

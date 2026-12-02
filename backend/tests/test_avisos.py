@@ -16,6 +16,7 @@ os.environ.setdefault(
 from fastapi import FastAPI
 
 from src.modulos.avisos.application.use_cases.gerenciar_avisos_use_case import (
+    AvisoNaoEncontradoError,
     AvisoValidationError,
     GerenciarAvisosUseCase,
 )
@@ -25,6 +26,7 @@ from src.modulos.avisos.infrastructure.repositories.aviso_repository import (
 from src.modulos.avisos.infrastructure.services.notificacao_push_service import (
     NotificacaoPushService,
 )
+from src.modulos.avisos.infrastructure.services.push_dispatcher import get_dispatcher
 from src.modulos.avisos.interface.http import aviso_routes
 from src.modulos.avisos.model.entities.aviso import AvisoORM, NotificacaoORM
 from src.modulos.usuarios.model.entities.usuario import UsuarioORM
@@ -32,6 +34,20 @@ from src.shared.auth.dependencies import get_current_user
 from src.shared.enums.cargo_enum import CargoEnum
 from src.shared.infrastructure.audit_model import LogAuditoriaORM
 from src.shared.infrastructure.db import Base
+
+
+class DispatcherFalso:
+    """Guarda os envios pedidos, sem falar com o serviço de mensageria."""
+
+    def __init__(self):
+        self.avisos: list[int] = []
+        self.notificacoes: list[int] = []
+
+    def enviar_do_aviso(self, aviso_id: int):
+        self.avisos.append(aviso_id)
+
+    def enviar(self, notificacao_id: int):
+        self.notificacoes.append(notificacao_id)
 
 
 class ASGIResponse:
@@ -247,6 +263,83 @@ class AvisoUseCaseAndRepositoryTest(unittest.TestCase):
         self.assertIn("ônibus 07", do_afetado[0]["mensagem"])
         self.assertEqual(de_outro, [])
 
+    def test_editar_aviso_troca_so_os_campos_enviados_e_audita(self):
+        # AC-04: a edição vale na hora; só a descrição muda e o título fica.
+        criado = self.use_case.criar("Rota Centro", "Saída às 06:45.", 42)
+
+        editado = self.use_case.atualizar(
+            criado["id"], usuario_id=43, descricao="  A saída será às 07:00.  "
+        )
+
+        self.assertEqual(editado["titulo"], "Rota Centro")
+        self.assertEqual(editado["descricao"], "A saída será às 07:00.")
+        self.assertEqual(editado["autor_id"], 42)  # o autor original continua
+        self.assertIsNotNone(editado["data_atualizacao"])
+        self.assertEqual(self.use_case.listar()[0]["descricao"], "A saída será às 07:00.")
+        log = self.session.query(LogAuditoriaORM).filter_by(acao="EDITAR").one()
+        self.assertEqual((log.usuario_id, log.entidade, log.entidade_id), (43, "aviso", criado["id"]))
+
+    def test_editar_aplica_as_mesmas_regras_de_tamanho_da_publicacao(self):
+        criado = self.use_case.criar("Rota Centro", "Saída às 06:45.", 42)
+        casos = [
+            ({"titulo": "ab"}, "titulo"),
+            ({"titulo": "x" * 151}, "titulo"),
+            ({"titulo": "   "}, "titulo"),
+            ({"descricao": "ab"}, "descricao"),
+            ({"descricao": "y" * 2001}, "descricao"),
+            ({}, "titulo"),
+        ]
+        for campos, campo in casos:
+            with self.subTest(campos={k: len(v) for k, v in campos.items()}):
+                with self.assertRaises(AvisoValidationError) as ctx:
+                    self.use_case.atualizar(criado["id"], 42, **campos)
+                self.assertEqual(ctx.exception.field, campo)
+        self.assertEqual(self.use_case.listar()[0]["titulo"], "Rota Centro")
+
+    def test_editar_e_inativar_nao_geram_nova_notificacao(self):
+        # HU-024 / decisão 7: só a publicação notifica.
+        criado = self.use_case.criar("Rota Centro", "Saída às 06:45.", 42)
+        antes = self.session.query(NotificacaoORM).count()
+
+        self.use_case.atualizar(criado["id"], 42, titulo="Rota Centro - UFC")
+        self.use_case.inativar(criado["id"], 42)
+
+        self.assertEqual(self.session.query(NotificacaoORM).count(), antes)
+
+    def test_inativar_e_soft_delete_e_some_do_mural_e_das_notificacoes(self):
+        # AC-05: o registro fica no banco como inativo; mural e notificações não o devolvem.
+        mantido = self.use_case.criar("Aviso que fica", "Continua no mural.", 42)
+        removido = self.use_case.criar("Aviso removido", "Sai do mural.", 42)
+
+        resultado = self.use_case.inativar(removido["id"], 43)
+
+        self.assertIs(resultado["ativo"], False)
+        self.assertEqual([a["id"] for a in self.use_case.listar()], [mantido["id"]])
+        self.assertEqual(self.use_case.listar(titulo="removido"), [])
+        linha = self.session.query(AvisoORM).filter_by(id=removido["id"]).one()
+        self.assertIs(linha.ativo, False)
+        self.assertEqual(linha.titulo, "Aviso removido")
+        self.assertEqual(
+            [e["aviso_id"] for e in self.use_case.listar_notificacoes(aluno_id=7)],
+            [mantido["id"]],
+        )
+        log = self.session.query(LogAuditoriaORM).filter_by(acao="INATIVAR").one()
+        self.assertEqual((log.usuario_id, log.entidade_id), (43, removido["id"]))
+
+    def test_editar_ou_inativar_aviso_inexistente_ou_ja_inativo_da_nao_encontrado(self):
+        criado = self.use_case.criar("Rota Centro", "Saída às 06:45.", 42)
+        self.use_case.inativar(criado["id"], 42)
+
+        for chamada in (
+            lambda: self.use_case.atualizar(999, 42, titulo="Novo título"),
+            lambda: self.use_case.inativar(999, 42),
+            lambda: self.use_case.atualizar(criado["id"], 42, titulo="Novo título"),
+            lambda: self.use_case.inativar(criado["id"], 42),
+        ):
+            with self.assertRaises(AvisoNaoEncontradoError):
+                chamada()
+        self.assertEqual(self.session.query(LogAuditoriaORM).filter_by(acao="INATIVAR").count(), 1)
+
     def test_limite_e_cursor_invalidos_sao_recusados(self):
         with self.assertRaises(AvisoValidationError):
             self.use_case.listar_notificacoes(aluno_id=7, apos_id=-1)
@@ -280,6 +373,8 @@ class AvisoRoutesTest(unittest.IsolatedAsyncioTestCase):
             lambda: self.use_case
         )
         self.app.dependency_overrides[get_current_user] = self._admin_context
+        self.dispatcher = DispatcherFalso()
+        self.app.dependency_overrides[get_dispatcher] = lambda: self.dispatcher
 
     def tearDown(self):
         self.app.dependency_overrides.clear()
@@ -322,7 +417,7 @@ class AvisoRoutesTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 201)
         body = response.json()
         self.assertIs(body["success"], True)
-        self.assertEqual(body["message"], "Aviso publicado com sucesso.")
+        self.assertEqual(body["message"], "Aviso publicado com sucesso")
         self.assertEqual(body["data"]["titulo"], "Alteração de horário - Linha 02")
         self.assertEqual(
             body["data"]["descricao"],
@@ -410,6 +505,82 @@ class AvisoRoutesTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(post_resp.status_code, 403)
         self.assertEqual(post_resp.json()["error"]["code"], "FORBIDDEN")
 
+
+    async def _publicar(self, titulo="Rota Centro", descricao="Saída às 06:45."):
+        resposta = await asgi_request(self.app, "POST", "/avisos", {"titulo": titulo, "descricao": descricao})
+        return resposta.json()["data"]["id"]
+
+    async def test_editar_aviso_responde_200_e_o_mural_ja_mostra_o_novo_texto(self):
+        aviso_id = await self._publicar()
+
+        resposta = await asgi_request(
+            self.app, "PATCH", f"/avisos/{aviso_id}", {"descricao": "A saída será às 07:00."}
+        )
+
+        self.assertEqual(resposta.status_code, 200)
+        corpo = resposta.json()
+        self.assertEqual(corpo["message"], "Aviso atualizado com sucesso")
+        self.assertEqual(corpo["data"]["titulo"], "Rota Centro")
+        self.assertEqual(corpo["data"]["descricao"], "A saída será às 07:00.")
+        lista = (await asgi_request(self.app, "GET", "/avisos")).json()
+        self.assertEqual(lista[0]["descricao"], "A saída será às 07:00.")
+
+    async def test_editar_aviso_com_dados_invalidos_responde_422_em_portugues(self):
+        aviso_id = await self._publicar()
+        casos = [
+            ({"titulo": "ab"}, "titulo", "O título deve ter pelo menos 3 caracteres."),
+            ({"titulo": "x" * 151}, "titulo", "O título deve ter no máximo 150 caracteres."),
+            ({"titulo": "   "}, "titulo", "Título é obrigatório."),
+            ({"descricao": "ab"}, "descricao", "A descrição deve ter pelo menos 3 caracteres."),
+            ({"descricao": "y" * 2001}, "descricao", "A descrição deve ter no máximo 2000 caracteres."),
+            ({}, "titulo", "Informe o título ou a descrição para atualizar o aviso."),
+        ]
+        for payload, campo, mensagem in casos:
+            with self.subTest(payload={k: len(v) for k, v in payload.items()}):
+                resposta = await asgi_request(self.app, "PATCH", f"/avisos/{aviso_id}", payload)
+                self.assertEqual(resposta.status_code, 422)
+                self.assertEqual(
+                    resposta.json()["error"]["details"], [{"field": campo, "message": mensagem}]
+                )
+
+    async def test_inativar_aviso_responde_200_e_ele_sai_da_lista(self):
+        aviso_id = await self._publicar()
+        outro_id = await self._publicar("Outro aviso", "Texto do outro aviso.")
+
+        resposta = await asgi_request(self.app, "DELETE", f"/avisos/{aviso_id}")
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json()["message"], "Aviso inativado com sucesso")
+        self.assertIs(resposta.json()["data"]["ativo"], False)
+        ids = [a["id"] for a in (await asgi_request(self.app, "GET", "/avisos")).json()]
+        self.assertEqual(ids, [outro_id])
+
+    async def test_editar_e_inativar_aviso_inexistente_ou_ja_inativo_responde_404(self):
+        aviso_id = await self._publicar()
+        await asgi_request(self.app, "DELETE", f"/avisos/{aviso_id}")
+
+        for metodo, caminho, corpo in (
+            ("PATCH", "/avisos/999", {"titulo": "Novo título"}),
+            ("DELETE", "/avisos/999", None),
+            ("PATCH", f"/avisos/{aviso_id}", {"titulo": "Novo título"}),
+            ("DELETE", f"/avisos/{aviso_id}", None),
+        ):
+            with self.subTest(metodo=metodo, caminho=caminho):
+                resposta = await asgi_request(self.app, metodo, caminho, corpo)
+                self.assertEqual(resposta.status_code, 404)
+                self.assertEqual(resposta.json()["error"]["message"], "Aviso não encontrado.")
+
+    async def test_aluno_nao_edita_nem_inativa_aviso(self):
+        # RN-006: 403 e nada é alterado.
+        aviso_id = await self._publicar()
+        self.app.dependency_overrides[get_current_user] = self._student_context
+
+        editar = await asgi_request(self.app, "PATCH", f"/avisos/{aviso_id}", {"titulo": "Invasão"})
+        inativar = await asgi_request(self.app, "DELETE", f"/avisos/{aviso_id}")
+
+        self.assertEqual((editar.status_code, inativar.status_code), (403, 403))
+        lista = (await asgi_request(self.app, "GET", "/avisos")).json()
+        self.assertEqual([a["titulo"] for a in lista], ["Rota Centro"])
 
     async def test_notificacoes_so_para_aluno_aprovado_com_vinculo_valido(self):
         # Issue #548 / decisão 6: pendente, reprovado, vínculo vencido, representante e administrador não recebem.

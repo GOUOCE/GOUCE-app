@@ -16,7 +16,12 @@ from src.modulos.arquivos.model.entities.arquivo import ArquivoORM
 from src.modulos.motoristas.model.entities.motorista import MotoristaORM
 from src.modulos.crud_basicos.domain.entities.bairro import BairroORM
 from src.modulos.crud_basicos.domain.entities.ponto_de_parada import PontoDeParadaORM
-from src.modulos.avisos.model.entities.aviso import AvisoORM
+from src.modulos.avisos.model.entities.aviso import (
+    AvisoORM,
+    DispositivoPushORM,
+    NotificacaoEnvioORM,
+    NotificacaoORM,
+)
 
 config = context.config
 

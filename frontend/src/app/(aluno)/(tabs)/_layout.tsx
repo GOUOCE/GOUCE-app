@@ -9,8 +9,13 @@ export default function StudentTabsLayout() {
       headerShown: false,
       tabBarActiveTintColor: '#000',
       tabBarInactiveTintColor: '#666',
+      tabBarItemStyle: {
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
       tabBarStyle: {
         height: 80,
+        paddingTop: 12,
         paddingBottom: 12,
         backgroundColor: '#F8F9FF',
         borderTopWidth: 1,
@@ -46,11 +51,6 @@ export default function StudentTabsLayout() {
           tabBarIcon: ({ focused }) => (
             <View style={[styles.iconContainer, focused && styles.activeIconContainer]}>
               <Megaphone size={24} color={focused ? '#000' : '#666'} />
-            </View>
-          ),
-          tabBarButton: ({ children, style }) => (
-            <View style={style} pointerEvents="none">
-              {children}
             </View>
           ),
         }}

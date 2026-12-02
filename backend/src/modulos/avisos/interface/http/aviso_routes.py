@@ -1,24 +1,36 @@
 from functools import wraps
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from sqlalchemy.orm import Session
 
 from src.modulos.avisos.application.dtos.aviso_dto import (
+    AtualizarAvisoDTO,
     AvisoResponseDTO,
     CriarAvisoDTO,
     NotificacaoAvisoResponseDTO,
     OperacaoAvisoResponseDTO,
+    OperacaoDispositivoResponseDTO,
+    RegistrarDispositivoDTO,
+    RemoverDispositivoDTO,
 )
 from src.modulos.avisos.application.use_cases.gerenciar_avisos_use_case import (
+    AvisoNaoEncontradoError,
     AvisoValidationError,
     GerenciarAvisosUseCase,
 )
 from src.modulos.avisos.infrastructure.repositories.aviso_repository import (
     AvisoRepository,
+)
+from src.modulos.avisos.infrastructure.services.notificacao_push_service import (
+    NotificacaoPushService,
+)
+from src.modulos.avisos.infrastructure.services.push_dispatcher import (
+    PushDispatcher,
+    get_dispatcher,
 )
 from src.shared.auth.dependencies import (
     require_roles,
@@ -46,6 +58,15 @@ def _mensagem_campo_aviso(error: dict, field: str | None) -> str | None:
         return "O identificador de referência deve ser um número inteiro não negativo."
     if field == "limite" and error.get("type") in {"greater_than_equal", "greater_than"}:
         return "O limite deve ser um número inteiro de 1 a 50."
+
+    if field == "token":
+        if error.get("type") == "missing":
+            return "Token do aparelho é obrigatório."
+        return "Token do aparelho inválido."
+    if field == "plataforma":
+        if error.get("type") == "missing":
+            return "Plataforma é obrigatória."
+        return "A plataforma deve ser android ou ios."
 
     if field not in {"titulo", "descricao", "conteudo"}:
         return None
@@ -119,6 +140,8 @@ class AvisoValidationRoute(APIRoute):
                     "Requisição inválida",
                     [{"field": error.field, "message": str(error)}],
                 )
+            except AvisoNaoEncontradoError as error:
+                return _error_response(404, "RESOURCE_NOT_FOUND", str(error))
             except HTTPException as error:
                 code_by_status = {
                     400: "VALIDATION_ERROR",
@@ -182,13 +205,55 @@ async def listar_notificacoes_avisos(
 
 
 @router.post(
+    "/notificacoes/dispositivos",
+    response_model=OperacaoDispositivoResponseDTO,
+    status_code=status.HTTP_201_CREATED,
+)
+async def registrar_dispositivo(
+    dados: RegistrarDispositivoDTO,
+    session: Session = Depends(get_session),
+    current_user: dict = Depends(verify_student_standard_access),
+):
+    """Registra o aparelho do aluno para receber notificações push (HU-024)."""
+    dispositivo = NotificacaoPushService(session).registrar_dispositivo(
+        usuario_id=int(current_user["current_user_id"]),
+        token=dados.token,
+        plataforma=dados.plataforma,
+    )
+    return {
+        "message": "Aparelho registrado para receber notificações",
+        "data": {
+            "id": dispositivo.id,
+            "plataforma": dispositivo.plataforma,
+            "ativo": dispositivo.ativo,
+        },
+    }
+
+
+@router.delete("/notificacoes/dispositivos", response_model=OperacaoDispositivoResponseDTO)
+async def remover_dispositivo(
+    dados: RemoverDispositivoDTO,
+    session: Session = Depends(get_session),
+    current_user: dict = Depends(require_roles("aluno")),
+):
+    """Tira o aparelho da lista de envio (ao sair da conta). É idempotente."""
+    NotificacaoPushService(session).remover_dispositivo(
+        usuario_id=int(current_user["current_user_id"]),
+        token=dados.token,
+    )
+    return {"message": "Aparelho removido das notificações"}
+
+
+@router.post(
     "",
     response_model=OperacaoAvisoResponseDTO,
     status_code=status.HTTP_201_CREATED,
 )
 async def publicar_aviso(
     dados: CriarAvisoDTO,
+    background_tasks: BackgroundTasks,
     use_case: GerenciarAvisosUseCase = Depends(get_use_case),
+    dispatcher: PushDispatcher = Depends(get_dispatcher),
     current_user: dict = Depends(require_roles(CargoEnum.ADMINISTRADOR.value)),
 ):
     resultado = use_case.criar(
@@ -196,7 +261,40 @@ async def publicar_aviso(
         descricao=dados.descricao,
         autor_id=int(current_user["current_user_id"]),
     )
+    # O envio ao serviço de mensageria roda depois da resposta: a publicação não espera por ele
+    # e uma falha dele não desfaz o aviso (o aluno ainda o vê no mural).
+    background_tasks.add_task(dispatcher.enviar_do_aviso, resultado["id"])
     return {
-        "message": "Aviso publicado com sucesso.",
+        "message": "Aviso publicado com sucesso",
         "data": resultado,
     }
+
+
+@router.patch("/{aviso_id}", response_model=OperacaoAvisoResponseDTO)
+async def atualizar_aviso(
+    aviso_id: int,
+    dados: AtualizarAvisoDTO,
+    use_case: GerenciarAvisosUseCase = Depends(get_use_case),
+    current_user: dict = Depends(require_roles(CargoEnum.ADMINISTRADOR.value)),
+):
+    resultado = use_case.atualizar(
+        aviso_id=aviso_id,
+        usuario_id=int(current_user["current_user_id"]),
+        titulo=dados.titulo,
+        descricao=dados.descricao,
+    )
+    return {"message": "Aviso atualizado com sucesso", "data": resultado}
+
+
+@router.delete("/{aviso_id}", response_model=OperacaoAvisoResponseDTO)
+async def inativar_aviso(
+    aviso_id: int,
+    use_case: GerenciarAvisosUseCase = Depends(get_use_case),
+    current_user: dict = Depends(require_roles(CargoEnum.ADMINISTRADOR.value)),
+):
+    """Soft delete: o aviso fica no banco como inativo e sai do mural."""
+    resultado = use_case.inativar(
+        aviso_id=aviso_id,
+        usuario_id=int(current_user["current_user_id"]),
+    )
+    return {"message": "Aviso inativado com sucesso", "data": resultado}
