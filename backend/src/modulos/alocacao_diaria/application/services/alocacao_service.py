@@ -35,6 +35,11 @@ from src.shared.infrastructure.audit_model import LogAuditoriaORM
 
 
 MENSAGEM_DIA_PASSADO = "Não é possível alterar a distribuição de um dia que já passou."
+MENSAGEM_ONIBUS_FORA_DO_RODIZIO = (
+    "Caso o ônibus mude de rota mesmo sendo associado à outra no rodízio de frotas, "
+    "ele será alterado apenas para esse dia em específico e voltará para a rota "
+    "designada no rodízio no dia seguinte"
+)
 
 
 class DistribuicaoError(ValueError):
@@ -88,10 +93,7 @@ class AlocacaoService:
                         "rota_id": rota_id,
                         "turno": turno,
                         "onibus_id": onibus_id,
-                        "mensagem": (
-                            f"O ônibus {onibus_id} não está cadastrado no rodízio "
-                            f"desta semana para a rota {rota_id} no turno {turno}."
-                        ),
+                        "mensagem": MENSAGEM_ONIBUS_FORA_DO_RODIZIO,
                     }
                 )
         return alertas
@@ -293,17 +295,20 @@ class AlocacaoService:
         # distribuição já gravada, sem violar uq_alocacao_diaria_onibus.
         self._travar_dia(payload.data)
         excedentes_globais: list[dict] = []
+        alertas: list[dict] = []
         if payload.modo == "automatico":
             preview = self.preview(payload.data)
             alocacoes = preview["alocacoes"]
             excedentes_globais = preview["excedentes_globais"]
+            alertas = preview.get("alertas", [])
             self._validar_payload(payload.data, alocacoes)
         else:
             if not payload.alocacoes:
                 raise DistribuicaoError("A lista de alocações não pode ser vazia.")
             self._demanda(payload.data)
             alocacoes = [item.model_dump() for item in payload.alocacoes]
-            self._validar_payload(payload.data, alocacoes, permitir_realocacao=True)
+            self._validar_payload(payload.data, alocacoes)
+            alertas = self._alertas_fora_do_rodizio(payload.data, alocacoes)
 
         try:
             self._persistir(payload.data, alocacoes, usuario_executor_id)
@@ -324,6 +329,7 @@ class AlocacaoService:
             "status_logistico": "DISTRIBUIDO",
             "alocacoes": alocacoes,
             "excedentes_globais": excedentes_globais,
+            "alertas": alertas,
         }
 
     def _travar_dia(self, target: date) -> None:
@@ -408,9 +414,7 @@ class AlocacaoService:
                 return route.id
         return None
 
-    def _validar_payload(
-        self, target: date, alocacoes: list[dict], permitir_realocacao: bool = False
-    ) -> None:
+    def _validar_payload(self, target: date, alocacoes: list[dict]) -> None:
         active_bookings = {
             booking.id: booking
             for booking in self.session.query(AgendamentoORM).filter(
@@ -442,17 +446,6 @@ class AlocacaoService:
                 raise DistribuicaoError(f"{prefix}: ônibus {bus_id} inexistente ou inativo.")
             # Grava a chave real do ônibus (issue #558): placas antigas podem ter hífen no banco.
             allocation["onibus_id"] = bus.placa_onibus
-            if permitir_realocacao:
-                onibus_da_semana = self._onibus_do_rodizio_na_semana(
-                    target,
-                    allocation["rota_id"],
-                    turno,
-                )
-                if onibus_da_semana is not None and bus_id not in onibus_da_semana:
-                    raise DistribuicaoError(
-                        f"{prefix}: o ônibus {bus_id} não está cadastrado no rodízio desta semana para o turno {turno}.",
-                        409,
-                    )
             motorista_id = allocation.get("motorista_id")
             motorista = drivers.get(motorista_id)
             if motorista is None:

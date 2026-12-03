@@ -36,6 +36,7 @@ class AlocacaoHu017Test(unittest.TestCase):
         service._demanda = MagicMock()
         service._validar_payload = MagicMock()
         service._persistir = MagicMock()
+        service._alertas_fora_do_rodizio = MagicMock(return_value=[])
         payload = DistribuicaoRequestDTO(
             data=date(2026, 11, 18),
             modo="manual",
