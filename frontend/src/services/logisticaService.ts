@@ -75,6 +75,33 @@ export interface DistribuicaoResponse {
   data: string;
   status_logistico: string;
   alocacoes: AlocacaoRequest[];
+  alertas?: AlertaDistribuicao[];
+}
+
+// AC-15 (HU-016): texto do alerta quando o ônibus escolhido difere do previsto pelo rodízio (HU-020).
+export const MENSAGEM_ALERTA_RODIZIO =
+  'Caso o ônibus mude de rota mesmo sendo associado à outra no rodízio de frotas, ele será alterado apenas para esse dia em específico e voltará para a rota designada no rodízio no dia seguinte';
+
+/**
+ * Atribui `novoOnibus` à alocação `indice`. Se outra alocação do mesmo turno já usa esse ônibus,
+ * as duas trocam de ônibus entre si (inversão entre rotas, AC-15 da HU-016 / issue #581).
+ * `atuais` mapeia o índice de cada alocação do dia para o ônibus atualmente escolhido.
+ */
+export function trocarOnibusNoTurno(
+  atuais: Record<number, string>,
+  turnos: Turno[],
+  indice: number,
+  novoOnibus: string,
+): Record<number, string> {
+  const anterior = atuais[indice] ?? '';
+  const resultado = { ...atuais, [indice]: novoOnibus };
+  if (!novoOnibus || !anterior || novoOnibus === anterior) return resultado;
+
+  const outro = turnos.findIndex(
+    (turno, i) => i !== indice && turno === turnos[indice] && atuais[i] === novoOnibus,
+  );
+  if (outro >= 0) resultado[outro] = anterior;
+  return resultado;
 }
 
 export interface LinhaDistribuicao {
