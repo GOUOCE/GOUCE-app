@@ -25,3 +25,10 @@ export function formatarDataHoraAviso(valor: string | undefined | null): string 
     ` às ${dois(local.getUTCHours())}:${dois(local.getUTCMinutes())}`
   );
 }
+
+/** Date local -> DD/MM/YYYY. */
+export function formatarDataBr(data: Date): string {
+  const dia = String(data.getDate()).padStart(2, '0');
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  return `${dia}/${mes}/${data.getFullYear()}`;
+}

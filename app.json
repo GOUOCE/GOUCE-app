@@ -57,6 +57,7 @@
         }
       ],
       "expo-splash-screen",
+      "expo-sharing",
       "expo-font",
       "expo-status-bar"
     ],

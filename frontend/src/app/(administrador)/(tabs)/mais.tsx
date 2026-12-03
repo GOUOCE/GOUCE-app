@@ -131,8 +131,8 @@ export default function MaisMenuScreen() {
         <View style={styles.cardGroup}>
           <SectionItem
             icon={FileText}
-            title="Relatórios operacionais"
-            subtitle="Exportar histórico de embarques e presença"
+            title="Relatórios quantitativos"
+            subtitle="Métricas de lotação, frota e motoristas"
             onPress={() => router.push('/(administrador)/relatorios' as any)}
           />
           <View style={styles.divider} />
