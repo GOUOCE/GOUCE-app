@@ -1,4 +1,4 @@
-# GOUCE - Gestão de Ônibus Universitários de Ocara-CE (Mobile)
+# GOUOCE - Gestão de Ônibus Universitários de Ocara-CE (Mobile)
 
 Este repositório contém o código-fonte da aplicação mobile do sistema GOUCE, desenvolvido em React Native com Expo. O objetivo é gerenciar o transporte universitário de Ocara-CE.
 
