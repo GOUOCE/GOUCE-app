@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View, ScrollView, TouchableOpacity, Modal, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, ScrollView, TouchableOpacity, Modal, ActivityIndicator, Platform } from 'react-native';
 import { Text, Button, Surface, RadioButton } from 'react-native-paper';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Printer } from 'lucide-react-native';
@@ -106,6 +106,9 @@ export default function ResultadoRelatorioScreen() {
 
   const handleConfirmarExportacao = async () => {
     setModalExportarVisible(false);
+    // No iOS a folha de compartilhamento não abre enquanto o modal ainda está fechando:
+    // o pedido fica pendurado sem erro. Espera a animação do modal terminar antes de exportar.
+    if (Platform.OS !== 'web') await new Promise((resolver) => setTimeout(resolver, 600));
     try {
       const nomeArquivo = await relatorioService.exportarRelatorio(formatoExportacao, filtros);
       setFeedback({
