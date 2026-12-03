@@ -1,0 +1,348 @@
+{
+  "cenario": "A",
+  "alunos": 60,
+  "assentos": 46,
+  "em_pe": 0,
+  "capacidade_total": 46,
+  "data_viagem": "2026-12-09",
+  "executado_em": "2026-12-02T13:06:33+00:00",
+  "passos": {
+    "massa_base": "faculdade, bairro/ponto, 1 motorista, 1 ônibus e 1 rota criados pela API",
+    "reservas_gravadas_apos_rajada": 24,
+    "segundos_ate_gravar_a_rajada": 20.8
+  },
+  "tempos_ms": {
+    "login_admin_unico": 209.3,
+    "cadastro_aluno_POST_usuarios_cadastrar": {
+      "n": 60,
+      "min": 315.9,
+      "p50": 1107.4,
+      "p95": 1492.7,
+      "max": 1616.2,
+      "media": 1100.6,
+      "acima_do_limite": 0
+    },
+    "login_aluno_simultaneo": {
+      "n": 60,
+      "min": 490.9,
+      "p50": 2476.8,
+      "p95": 4112.5,
+      "max": 4113.8,
+      "media": 2486.5,
+      "acima_do_limite": 25
+    },
+    "reserva_POST_agendamentos_rajada_de_60": {
+      "n": 60,
+      "min": 621.1,
+      "p50": 20020.7,
+      "p95": 20022.0,
+      "max": 20022.7,
+      "media": 17115.4,
+      "acima_do_limite": 51
+    },
+    "previa_distribuicao_automatica": 33.4,
+    "confirmacao_distribuicao_5_simultaneas": {
+      "n": 5,
+      "min": 79.4,
+      "p50": 176.1,
+      "p95": 181.0,
+      "max": 181.0,
+      "media": 154.2,
+      "acima_do_limite": 0
+    },
+    "recusa_distribuicao_manual": {
+      "n": 3,
+      "min": 21.5,
+      "p50": 24.4,
+      "p95": 25.2,
+      "max": 25.2,
+      "media": 23.7,
+      "acima_do_limite": 0
+    },
+    "minha_viagem_aluno__normal": {
+      "n": 10,
+      "min": 298.8,
+      "p50": 320.9,
+      "p95": 331.2,
+      "max": 331.2,
+      "media": 316.4,
+      "acima_do_limite": 0
+    },
+    "meus_agendamentos_aluno__normal": {
+      "n": 10,
+      "min": 307.3,
+      "p50": 317.2,
+      "p95": 324.2,
+      "max": 324.2,
+      "media": 317.0,
+      "acima_do_limite": 0
+    },
+    "listar_alunos_admin__normal": {
+      "n": 10,
+      "min": 257.0,
+      "p50": 258.6,
+      "p95": 262.4,
+      "max": 262.4,
+      "media": 259.0,
+      "acima_do_limite": 0
+    },
+    "rotas_do_dia_admin__normal": {
+      "n": 10,
+      "min": 237.1,
+      "p50": 238.1,
+      "p95": 261.1,
+      "max": 261.1,
+      "media": 247.9,
+      "acima_do_limite": 0
+    },
+    "lista_embarque_admin__normal": {
+      "n": 10,
+      "min": 99.8,
+      "p50": 271.9,
+      "p95": 296.5,
+      "max": 296.5,
+      "media": 253.2,
+      "acima_do_limite": 0
+    },
+    "previa_distribuicao_admin__normal": {
+      "n": 10,
+      "min": 278.3,
+      "p50": 285.2,
+      "p95": 310.1,
+      "max": 310.1,
+      "media": 291.9,
+      "acima_do_limite": 0
+    },
+    "login_aluno__normal": {
+      "n": 10,
+      "min": 222.0,
+      "p50": 784.5,
+      "p95": 786.8,
+      "max": 786.8,
+      "media": 672.9,
+      "acima_do_limite": 0
+    },
+    "minha_viagem_aluno__rajada": {
+      "n": 60,
+      "min": 326.0,
+      "p50": 972.3,
+      "p95": 1301.8,
+      "max": 1302.4,
+      "media": 919.7,
+      "acima_do_limite": 0
+    },
+    "meus_agendamentos_aluno__rajada": {
+      "n": 60,
+      "min": 427.4,
+      "p50": 60060.6,
+      "p95": 60061.4,
+      "max": 60061.6,
+      "media": 54101.7,
+      "acima_do_limite": 54
+    },
+    "listar_alunos_admin__rajada": {
+      "n": 10,
+      "min": 60028.6,
+      "p50": 60059.9,
+      "p95": 60061.1,
+      "max": 60061.1,
+      "media": 60051.5,
+      "acima_do_limite": 10
+    },
+    "rotas_do_dia_admin__rajada": {
+      "n": 10,
+      "min": 60059.3,
+      "p50": 60060.6,
+      "p95": 60061.1,
+      "max": 60061.1,
+      "media": 60060.5,
+      "acima_do_limite": 10
+    },
+    "lista_embarque_admin__rajada": {
+      "n": 10,
+      "min": 32094.4,
+      "p50": 32113.2,
+      "p95": 32166.3,
+      "max": 32166.3,
+      "media": 32122.6,
+      "acima_do_limite": 10
+    },
+    "previa_distribuicao_admin__rajada": {
+      "n": 10,
+      "min": 358.9,
+      "p50": 414.3,
+      "p95": 438.3,
+      "max": 438.3,
+      "media": 406.2,
+      "acima_do_limite": 0
+    },
+    "login_aluno__rajada": {
+      "n": 60,
+      "min": 807.6,
+      "p50": 3767.8,
+      "p95": 6379.1,
+      "max": 6380.1,
+      "media": 3926.6,
+      "acima_do_limite": 39
+    }
+  },
+  "verificacoes": [
+    {
+      "id": "M-01",
+      "descricao": "alunos cadastrados e aprovados pela API",
+      "esperado": 60,
+      "obtido": 60,
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "T-01",
+      "descricao": "login dos alunos responde 200",
+      "esperado": 60,
+      "obtido": 60,
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "E-01",
+      "descricao": "rajada de 60 reservas simultâneas: todas respondem 2xx em até 3000 ms",
+      "esperado": "60 x 2xx, 0 acima do limite",
+      "obtido": "9 x 2xx, 51 sem resposta em 20 s, 51 acima de 3000 ms",
+      "resultado": "FALHOU"
+    },
+    {
+      "id": "E-02",
+      "descricao": "agendamentos ativos gravados no banco (depois de completar em fila)",
+      "esperado": 60,
+      "obtido": 60,
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "P-01",
+      "descricao": "prévia não aloca acima da capacidade total",
+      "esperado": "<= 46",
+      "obtido": 46,
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "P-02",
+      "descricao": "prévia respeita assentos e lugares em pé",
+      "esperado": "sentados <= 46 e em pé <= 0",
+      "obtido": "sentados=46, em pé=0",
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "P-03",
+      "descricao": "quem não coube vira excedente",
+      "esperado": 14,
+      "obtido": 14,
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "P-04",
+      "descricao": "ninguém some: alocados + excedentes = alunos",
+      "esperado": 60,
+      "obtido": 60,
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "C-01",
+      "descricao": "5 confirmações simultâneas do mesmo dia: nenhuma dá erro 5xx",
+      "esperado": "sem 5xx",
+      "obtido": "status=[500, 500, 201, 500, 201]",
+      "resultado": "FALHOU"
+    },
+    {
+      "id": "D-01",
+      "descricao": "BANCO: alocações acima da capacidade (assentos + em pé)",
+      "esperado": "0 de cada onibus",
+      "obtido": "0 de 1 onibus",
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "D-02",
+      "descricao": "BANCO: ocupação do ônibus",
+      "esperado": "46 (lotado)",
+      "obtido": 46,
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "D-03",
+      "descricao": "BANCO: nenhum aluno alocado duas vezes",
+      "esperado": 0,
+      "obtido": 0,
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "X-01",
+      "descricao": "recusa distribuição manual com tudo para 1 ônibus: 60 alunos sentados",
+      "esperado": "HTTP 4xx (nunca 2xx/5xx)",
+      "obtido": "HTTP 422 - \"Rota Estresse: capacidade total do ônibus excedida.\"",
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "X-02",
+      "descricao": "recusa distribuição manual com 1 acima do total: 47 alunos",
+      "esperado": "HTTP 4xx (nunca 2xx/5xx)",
+      "obtido": "HTTP 422 - \"Rota Estresse: capacidade total do ônibus excedida.\"",
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "X-03",
+      "descricao": "recusa distribuição manual com assentos estourados: 47 sentados",
+      "esperado": "HTTP 4xx (nunca 2xx/5xx)",
+      "obtido": "HTTP 422 - \"Rota Estresse: capacidade total do ônibus excedida.\"",
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "X-05",
+      "descricao": "recusas não alteram o que já estava gravado (atomicidade)",
+      "esperado": "46 linhas",
+      "obtido": "46 linhas",
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "T-02",
+      "descricao": "minha-viagem responde 200 para os alunos medidos",
+      "esperado": 10,
+      "obtido": 10,
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "T-03",
+      "descricao": "minha-viagem responde 200 na rajada de 60",
+      "esperado": 60,
+      "obtido": 60,
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "T-04",
+      "descricao": "RNF-001 carga normal (10 simultâneas): nenhuma requisição acima de 3000 ms",
+      "esperado": "0 de 70",
+      "obtido": "0 acima; maior = 786.8 ms",
+      "resultado": "PASSOU"
+    },
+    {
+      "id": "T-05",
+      "descricao": "RNF-001 rajada de 60 simultâneas: nenhuma requisição acima de 3000 ms",
+      "esperado": "0 de 220",
+      "obtido": "123 acima; maior = 60061.6 ms",
+      "resultado": "FALHOU"
+    }
+  ],
+  "banco_por_onibus": [
+    {
+      "alocacao_id": 2,
+      "onibus": "STR1A23",
+      "assentos": 46,
+      "em_pe_cap": 0,
+      "total": 46,
+      "sentados": 46,
+      "em_pe": 0
+    }
+  ],
+  "percentual_acima_da_capacidade": 0.0,
+  "resumo": {
+    "verificacoes": 20,
+    "passou": 17,
+    "falhou": 3
+  }
+}

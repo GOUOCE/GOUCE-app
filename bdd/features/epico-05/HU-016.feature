@@ -3,7 +3,7 @@
 # HISTÓRIA DE USUÁRIO: HU-016 - Distribuição de Alunos nos Ônibus
 # REQUISITOS RELACIONADOS: RF-017 (Distribuição de Alunos)
 # REQ. NÃO FUNCIONAIS: RNF-012 (Integridade dos Dados)
-# REGRA DE NEGÓCIO: RN-001 (Limite de Capacidade), RN-003 (Prevenção de Conflito de Veículo), RN-006 (Exclusividade Administrativa), RN-007 (Realocação por Capacidade)
+# REGRA DE NEGÓCIO: RN-001 (Limite de Capacidade), RN-003 (Prevenção de Conflito de Veículo), RN-006 (Exclusividade Administrativa), RN-007 (Realocação por Capacidade), RN-008 (Rodízio de Ônibus)
 # language: pt
 # =================================================================================
 
@@ -208,6 +208,23 @@ Funcionalidade: Distribuição de Alunos nos Ônibus
       E a aluna "Maria Souza" fica vinculada ao ônibus informado
 
 
+  Regra: O sistema alerta quando o ônibus vinculado difere do rodízio da semana
+
+    Contexto:
+      Dado que o administrador está autenticado no sistema
+      E acessa a tela "Alocação Diária"
+      E o aplicativo possui conexão ativa com a API
+
+
+    # AC-15 - Alerta de rodízio de frotas (HU-020)
+    @fluxo_infeliz @RN008 @depende_de_HU020 @prioridade_media
+    Cenário: Sistema alerta quando o administrador vincula um ônibus diferente do previsto no rodízio
+      Dado que o rodízio de frota prevê o ônibus "XYZ9K87" para a rota "Rota Centro - UFC" na semana do dia "24/11/2026"
+      Quando o administrador vincula o ônibus "ABC1D23" à rota "Rota Centro - UFC" nesse dia
+      Então o sistema exibe o alerta "Caso o ônibus mude de rota mesmo sendo associado à outra no rodízio de frotas, ele será alterado apenas para esse dia em específico e voltará para a rota designada no rodízio no dia seguinte"
+      E a alteração vale somente para esse dia
+
+
   Regra: O sistema bloqueia alocações que violam a capacidade e os conflitos de veículo
 
     Contexto:
@@ -284,6 +301,16 @@ Funcionalidade: Distribuição de Alunos nos Ônibus
       Quando o administrador envia uma distribuição manual inválida para o dia "17/11/2026"
       Então a API recusa a distribuição
       E a distribuição confirmada anteriormente permanece inalterada
+
+
+    # RN-004 - Histórico de períodos anteriores preservado
+    @regra_negocio @RN004 @teste_api @nao_automatizavel_via_appium @prioridade_media
+    Cenário: API recusa distribuir ou realocar um dia que já passou
+      Dado que a data "17/11/2026" é anterior a hoje
+      Quando o administrador envia a distribuição manual do dia "17/11/2026"
+      Então a API responde com o status "422 Unprocessable Entity"
+      E a resposta informa a mensagem "Não é possível alterar a distribuição de um dia que já passou."
+      E nenhuma alocação do dia é alterada
 
 
   Regra: Somente o administrador distribui os alunos (RN-006)

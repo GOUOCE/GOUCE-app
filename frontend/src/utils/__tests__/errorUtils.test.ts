@@ -57,6 +57,18 @@ describe('getErrorMessage', () => {
       expect(getErrorMessage(erro)).toBe('email: value is not a valid email address');
     });
 
+    it('traduz data civil inválida sem expor o nome técnico do campo nem inglês', () => {
+      const erro = respostaApi({
+        detail: [{
+          loc: ['body', 'data_inicio'],
+          msg: 'Input should be a valid date or datetime, day value is outside expected range',
+        }],
+      });
+      expect(getErrorMessage(erro)).toBe(
+        'Data de início inválida. Informe uma data existente no calendário (AAAA-MM-DD).',
+      );
+    });
+
     it('usa { detail: "..." } quando é texto', () => {
       expect(getErrorMessage(respostaApi({ detail: 'Acesso negado' }))).toBe('Acesso negado');
     });

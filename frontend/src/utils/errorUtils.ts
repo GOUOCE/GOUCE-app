@@ -24,6 +24,13 @@ export function getErrorMessage(error: any, defaultMessage: string = 'Erro ao pr
     assentos: 'Quantidade de assentos', qtd_assentos: 'Quantidade de assentos',
     capacidade_em_pe: 'Capacidade em pé', capacidade_maxima: 'Capacidade em pé',
     placa: 'Placa', placa_onibus: 'Placa',
+    data_inicio: 'Data de início', data_final: 'Data final', data_fim: 'Data final',
+  };
+
+  const mensagensData: Record<string, string> = {
+    data_inicio: 'Data de início inválida. Informe uma data existente no calendário (AAAA-MM-DD).',
+    data_final: 'Data final inválida. Informe uma data existente no calendário (AAAA-MM-DD).',
+    data_fim: 'Data final inválida. Informe uma data existente no calendário (AAAA-MM-DD).',
   };
 
   // 1. Caso { detail: { erros: [...] } }
@@ -45,6 +52,9 @@ export function getErrorMessage(error: any, defaultMessage: string = 'Erro ao pr
       .map((err: any) => {
         const rawField = Array.isArray(err.loc) ? err.loc.slice(-1)[0] : '';
         const msg = err.msg || '';
+        if (rawField && mensagensData[rawField]) {
+          return mensagensData[rawField];
+        }
         if (rawField && msg) {
           return `${campos[rawField] || rawField}: ${msg}`;
         }

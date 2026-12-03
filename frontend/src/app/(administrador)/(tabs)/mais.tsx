@@ -118,9 +118,9 @@ export default function MaisMenuScreen() {
           <View style={styles.divider} />
           <SectionItem
             icon={Bell}
-            title="Notificações"
-            subtitle="Gerenciar avisos e comunicados globais"
-            onPress={() => router.push('/(administrador)/notificacoes' as any)}
+            title="Mural de Avisos"
+            subtitle="Publicar e gerenciar comunicados para os alunos"
+            onPress={() => router.push('/(administrador)/avisos' as any)}
           />
         </View>
       </View>
@@ -131,8 +131,8 @@ export default function MaisMenuScreen() {
         <View style={styles.cardGroup}>
           <SectionItem
             icon={FileText}
-            title="Relatórios operacionais"
-            subtitle="Exportar histórico de embarques e presença"
+            title="Relatórios quantitativos"
+            subtitle="Métricas de lotação, frota e motoristas"
             onPress={() => router.push('/(administrador)/relatorios' as any)}
           />
           <View style={styles.divider} />

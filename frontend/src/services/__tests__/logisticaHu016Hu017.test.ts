@@ -21,6 +21,9 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import {
   logisticaService,
   manterSelecaoDisponivel,
+  ehDiaPassado,
+  trocarOnibusNoTurno,
+  MENSAGEM_ALERTA_RODIZIO,
   AlocacaoDistribuicao,
   PreviaDistribuicao,
 } from '../logisticaService';
@@ -147,7 +150,7 @@ describe('EP-005 / HU-016 & HU-017 - Distribuição logística e alocação', ()
         faculdades: ['UFC'],
         horarioSaida: '06:40',
         horarioVolta: '17:40',
-        status: 'alocada',
+        status: 'previa',
         alunosAgendados: 38,
         alunosSentados: 38,
         alunosEmPe: 0,
@@ -257,6 +260,79 @@ describe('EP-005 / HU-016 & HU-017 - Distribuição logística e alocação', ()
       const linhas = await logisticaService.listarDistribuicaoLogistica(dataIso);
 
       expect(linhas[0]).toMatchObject({ excedentes: 0, status: 'alocada' });
+    });
+
+    it('deduplica agendamento_id presente em ida e volta para exibir alunos únicos da rota', async () => {
+      const dataIso = '2026-11-26';
+      const alunosIda = [1, 2, 3, 4, 5, 6].map((id) => ({
+        agendamento_id: id,
+        tipo_lugar: 'sentado' as const,
+      }));
+      const alunosVolta = [1, 2, 3, 4, 5, 7].map((id) => ({
+        agendamento_id: id,
+        tipo_lugar: 'sentado' as const,
+      }));
+
+      mockGet
+        .mockResolvedValueOnce({
+          data: respostaPreview({
+            data: dataIso,
+            status_logistico: 'DISTRIBUIDO',
+            distribuicao_persistida: true,
+            demanda_por_rota: [{ rota_id: 1, total_alunos: 16 }],
+            alocacoes: [
+              alocacao({
+                rota_id: 1,
+                onibus_id: 'OCR-1234',
+                motorista_id: 10,
+                turno: 'ida',
+                sentados: 6,
+                alunos: alunosIda,
+              }),
+              alocacao({
+                rota_id: 1,
+                onibus_id: 'OCR-1234',
+                motorista_id: 10,
+                turno: 'volta',
+                sentados: 6,
+                alunos: alunosVolta,
+              }),
+            ],
+            excedentes_globais: [],
+          }),
+        })
+        .mockResolvedValueOnce({
+          data: [
+            {
+              id: 1,
+              nome: 'Linha 01 - Centro',
+              horario_saida: '06:40',
+              horario_retorno: '17:00',
+              faculdades_ida: [{ sigla: 'UFC', nome: 'UFC' }],
+              faculdades_volta: [],
+            },
+          ],
+        })
+        .mockResolvedValueOnce({
+          data: [
+            {
+              placa_onibus: 'OCR-1234',
+              apelido_onibus: 'Ônibus 04',
+              qtd_assentos: 48,
+              capacidade_maxima: 12,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({
+          data: [{ id: 10, nome: 'Ana Souza', ativo: true }],
+        });
+
+      const linhas = await logisticaService.listarDistribuicaoLogistica(dataIso);
+
+      expect(linhas).toHaveLength(1);
+      expect(linhas[0].alunosAgendados).toBe(7);
+      expect(linhas[0].onibusApelido).toBe('Ônibus 04');
+      expect(linhas[0].motoristaNome).toBe('Ana Souza');
     });
 
     it('repassa a falha de conexão sem inventar linhas de exemplo', async () => {
@@ -545,5 +621,52 @@ describe('manterSelecaoDisponivel (issue #522)', () => {
 
   it('devolve vazio quando não havia seleção', () => {
     expect(manterSelecaoDisponivel('', motoristas)).toBe('');
+  });
+});
+
+describe('ehDiaPassado (issue #542)', () => {
+  const hoje = new Date(2026, 10, 25, 9, 30);
+
+  it('ontem é dia passado', () => {
+    expect(ehDiaPassado('2026-11-24', hoje)).toBe(true);
+  });
+
+  it('hoje e dias futuros não são dia passado', () => {
+    expect(ehDiaPassado('2026-11-25', hoje)).toBe(false);
+    expect(ehDiaPassado('2026-11-26', hoje)).toBe(false);
+    expect(ehDiaPassado('2026-12-01', hoje)).toBe(false);
+  });
+});
+
+describe('Issue #581 - troca manual de ônibus fora do rodízio (AC-15)', () => {
+  it('inverte os ônibus de duas rotas no mesmo turno', () => {
+    const atuais = { 0: 'V2', 1: 'V1' };
+    const turnos = ['ida', 'ida'] as const;
+
+    const resultado = trocarOnibusNoTurno(atuais, [...turnos], 0, 'V1');
+
+    expect(resultado).toEqual({ 0: 'V1', 1: 'V2' });
+  });
+
+  it('não mexe em alocação de outro turno que usa o mesmo ônibus', () => {
+    const resultado = trocarOnibusNoTurno({ 0: 'V2', 1: 'V1' }, ['ida', 'volta'], 0, 'V1');
+
+    expect(resultado).toEqual({ 0: 'V1', 1: 'V1' });
+  });
+
+  it('escolher um ônibus livre só altera a própria alocação', () => {
+    const resultado = trocarOnibusNoTurno({ 0: 'V2', 1: 'V1' }, ['ida', 'ida'], 0, 'V3');
+
+    expect(resultado).toEqual({ 0: 'V3', 1: 'V1' });
+  });
+
+  it('sem ônibus atual não há com o que trocar: a outra rota não é limpa', () => {
+    const resultado = trocarOnibusNoTurno({ 0: '', 1: 'V1' }, ['ida', 'ida'], 0, 'V1');
+
+    expect(resultado[1]).toBe('V1');
+  });
+
+  it('usa o texto do AC-15 da HU-016', () => {
+    expect(MENSAGEM_ALERTA_RODIZIO).toContain('voltará para a rota designada no rodízio no dia seguinte');
   });
 });

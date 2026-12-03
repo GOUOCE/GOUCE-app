@@ -261,7 +261,7 @@ export const userService = {
     return response.data;
   },
 
-  async updateProfile(data: { telefone?: string; bairro_id?: string }): Promise<any> {
+  async updateProfile(data: { telefone?: string; bairro_id?: number }): Promise<any> {
     const response = await api.patch('/usuarios/me', data);
     return response.data;
   },

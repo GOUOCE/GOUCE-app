@@ -14,6 +14,10 @@ import { ChevronLeft, ChevronDown, Bus, User } from 'lucide-react-native';
 import {
   logisticaService,
   manterSelecaoDisponivel,
+  ehDiaPassado,
+  MENSAGEM_DIA_PASSADO,
+  MENSAGEM_ALERTA_RODIZIO,
+  trocarOnibusNoTurno,
   AlunoAlocacao,
   AlocacaoDistribuicao,
   OnibusOpcao,
@@ -63,6 +67,7 @@ export default function AlocarRotaScreen() {
 
   const linhaId = Number(params.linhaId);
   const dataIso = params.dataIso || paraIso(new Date());
+  const diaPassado = ehDiaPassado(dataIso);
 
   const [rota, setRota] = useState<RotaPrincipalItem | null>(null);
   const [preview, setPreview] = useState<PreviaDistribuicao | null>(null);
@@ -72,6 +77,8 @@ export default function AlocarRotaScreen() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  // Ônibus das alocações de OUTRAS rotas que mudaram por causa de uma troca (inversão entre rotas).
+  const [trocasOutrasRotas, setTrocasOutrasRotas] = useState<Record<number, string>>({});
 
   const [modalPicker, setModalPicker] = useState<{
     visible: boolean;
@@ -129,6 +136,7 @@ export default function AlocarRotaScreen() {
         }));
 
       setFormularios(formulariosDaRota);
+      setTrocasOutrasRotas({});
     } catch (error) {
       setErro(getErrorMessage(error, 'Não foi possível carregar os dados da alocação.'));
     } finally {
@@ -148,7 +156,7 @@ export default function AlocarRotaScreen() {
   );
 
   const calcular = useCallback(
-    (formulario: FormularioAlocacao): CalculoCapacidade => {
+    (formulario: { onibusId: string; alunos: AlunoAlocacao[] }): CalculoCapacidade => {
       const veiculo = onibusPorPlaca.get(formulario.onibusId);
       const total = formulario.alunos.length;
       const assentos = veiculo?.assentos ?? 0;
@@ -175,7 +183,7 @@ export default function AlocarRotaScreen() {
 
     preview?.alocacoes.forEach((alocacao, origemIndex) => {
       if (alocacao.turno !== formulario.turno || origemIndex === formulario.origemIndex) return;
-      usadosOnibus.add(alocacao.onibus_id);
+      usadosOnibus.add(trocasOutrasRotas[origemIndex] ?? alocacao.onibus_id);
       usadosMotoristas.add(String(alocacao.motorista_id));
     });
 
@@ -188,10 +196,37 @@ export default function AlocarRotaScreen() {
     return { usadosOnibus, usadosMotoristas };
   };
 
+  // Ônibus de cada alocação do dia considerando o que está na tela (formulários) e as trocas.
+  const onibusAtuaisDoDia = () => {
+    const atuais: Record<number, string> = {};
+    preview?.alocacoes.forEach((alocacao, origemIndex) => {
+      atuais[origemIndex] = trocasOutrasRotas[origemIndex] ?? alocacao.onibus_id;
+    });
+    formularios.forEach((item) => {
+      atuais[item.origemIndex] = item.onibusId;
+    });
+    return atuais;
+  };
+
+  // Todos os ônibus podem ser escolhidos; os que estão em outra rota no mesmo turno são trocados
+  // entre as duas (a outra rota fica com o ônibus que esta tinha). Sem ônibus atual, não há com o que trocar.
   const obterOpcoesOnibus = (formulario: FormularioAlocacao) => {
     const { usadosOnibus } = obterRecursosUsadosNoTurno(formulario);
-    return onibus.filter(
-      (item) => !usadosOnibus.has(item.value) || item.value === formulario.onibusId,
+    if (!formulario.onibusId) {
+      return onibus.filter((item) => !usadosOnibus.has(item.value));
+    }
+    const nomeRotaPorOnibus = new Map<string, string>();
+    preview?.alocacoes.forEach((alocacao, origemIndex) => {
+      if (alocacao.turno !== formulario.turno || origemIndex === formulario.origemIndex) return;
+      nomeRotaPorOnibus.set(
+        trocasOutrasRotas[origemIndex] ?? alocacao.onibus_id,
+        `rota ${alocacao.rota_id}`,
+      );
+    });
+    return onibus.map((item) =>
+      usadosOnibus.has(item.value) && item.value !== formulario.onibusId
+        ? { ...item, label: `${item.label} (troca com ${nomeRotaPorOnibus.get(item.value) ?? 'outra rota'})` }
+        : item,
     );
   };
 
@@ -215,9 +250,34 @@ export default function AlocarRotaScreen() {
     campo: 'onibusId' | 'motoristaId',
     valor: string,
   ) => {
-    setFormularios((prev) =>
-      prev.map((item) => (item.chave === chave ? { ...item, [campo]: valor } : item)),
+    if (campo === 'motoristaId') {
+      setFormularios((prev) =>
+        prev.map((item) => (item.chave === chave ? { ...item, motoristaId: valor } : item)),
+      );
+      return;
+    }
+
+    const alvo = formularios.find((item) => item.chave === chave);
+    if (!alvo || !preview) return;
+
+    const novos = trocarOnibusNoTurno(
+      onibusAtuaisDoDia(),
+      preview.alocacoes.map((alocacao) => alocacao.turno),
+      alvo.origemIndex,
+      valor,
     );
+    setFormularios((prev) =>
+      prev.map((item) => ({ ...item, onibusId: novos[item.origemIndex] ?? item.onibusId })),
+    );
+    setTrocasOutrasRotas((prev) => {
+      const proximo = { ...prev };
+      preview.alocacoes.forEach((alocacao, origemIndex) => {
+        if (formularios.some((item) => item.origemIndex === origemIndex)) return;
+        if (novos[origemIndex] !== alocacao.onibus_id) proximo[origemIndex] = novos[origemIndex];
+        else delete proximo[origemIndex];
+      });
+      return proximo;
+    });
   };
 
   const getLabelPorValor = (options: OpcaoSelect[], valor: string) => {
@@ -251,13 +311,45 @@ export default function AlocarRotaScreen() {
     [linhaId, preview],
   );
 
+  const totalAlunosRota = useMemo(() => {
+    const ids = new Set<number>();
+    for (const formulario of formularios) {
+      for (const aluno of formulario.alunos) {
+        ids.add(aluno.agendamento_id);
+      }
+    }
+    for (const excedente of preview?.excedentes_globais ?? []) {
+      if (Number(excedente.rota_id) === linhaId) {
+        ids.add(excedente.agendamento_id);
+      }
+    }
+    return ids.size;
+  }, [formularios, linhaId, preview]);
+
   const montarAlocacoes = useCallback(() => {
     if (!preview) return { payload: [], enriquecidas: [] as AlocacaoDistribuicao[] };
 
     const enriquecidas: AlocacaoDistribuicao[] = preview.alocacoes.map(
       (alocacao, origemIndex) => {
         const formulario = formularios.find((item) => item.origemIndex === origemIndex);
-        if (!formulario) return alocacao;
+        if (!formulario) {
+          const onibusTrocado = trocasOutrasRotas[origemIndex];
+          if (!onibusTrocado || onibusTrocado === alocacao.onibus_id) return alocacao;
+
+          // Alocação de outra rota que recebeu o ônibus desta numa troca: recalcula a lotação.
+          const calculoOutra = calcular({ onibusId: onibusTrocado, alunos: alocacao.alunos });
+          return {
+            ...alocacao,
+            onibus_id: onibusTrocado,
+            capacidade: { assentos: calculoOutra.assentos, em_pe: calculoOutra.capacidadeEmPe },
+            sentados: calculoOutra.sentados,
+            em_pe: calculoOutra.emPe,
+            alunos: alocacao.alunos.map((aluno, indice) => ({
+              ...aluno,
+              tipo_lugar: indice < calculoOutra.sentados ? 'sentado' : 'em_pe',
+            })),
+          };
+        }
 
         const calculo = calcular(formulario);
         const alunos: AlunoAlocacao[] = formulario.alunos.map((aluno, indice) => ({
@@ -286,9 +378,14 @@ export default function AlocarRotaScreen() {
     }));
 
     return { payload, enriquecidas };
-  }, [calcular, formularios, preview]);
+  }, [calcular, formularios, preview, trocasOutrasRotas]);
 
   const handleIniciarAlocacao = () => {
+    if (diaPassado) {
+      setPopupResultado({ visible: true, type: 'warning', title: 'Dia passado', message: MENSAGEM_DIA_PASSADO });
+      return;
+    }
+
     if (formularios.length === 0) {
       setPopupResultado({
         visible: true,
@@ -320,7 +417,29 @@ export default function AlocarRotaScreen() {
       return;
     }
 
+    const outraSemCapacidade = (preview?.alocacoes ?? []).find((alocacao, origemIndex) => {
+      const trocado = trocasOutrasRotas[origemIndex];
+      return trocado && !calcular({ onibusId: trocado, alunos: alocacao.alunos }).dentroDaCapacidade;
+    });
+    if (outraSemCapacidade) {
+      setPopupResultado({
+        visible: true,
+        type: 'warning',
+        title: 'Capacidade excedida',
+        message: `O ônibus que ficaria com a rota ${outraSemCapacidade.rota_id} não comporta todos os alunos dela. Escolha outro ônibus.`,
+      });
+      return;
+    }
+
     setModalConfirmarVisible(true);
+  };
+
+  // Alguma alocação do dia ficou com ônibus diferente do que veio carregado (rodízio/sugestão)?
+  const houveTrocaDeOnibus = () => {
+    const atuais = onibusAtuaisDoDia();
+    return (preview?.alocacoes ?? []).some(
+      (alocacao, origemIndex) => atuais[origemIndex] !== alocacao.onibus_id,
+    );
   };
 
   const handleConfirmarAlocacao = async () => {
@@ -330,16 +449,21 @@ export default function AlocarRotaScreen() {
     setSalvando(true);
     try {
       const { payload, enriquecidas } = montarAlocacoes();
-      await logisticaService.confirmarDistribuicao(
+      const resposta = await logisticaService.confirmarDistribuicao(
         { data: dataIso, modo: 'manual', alocacoes: payload },
         enriquecidas,
       );
 
+      const alertaRodizio = resposta.alertas?.find(
+        (alerta) => alerta.tipo === 'ONIBUS_DIFERENTE_DO_RODIZIO',
+      );
       setPopupResultado({
         visible: true,
         type: 'success',
         title: 'Escala confirmada',
-        message: 'Escala de motoristas confirmada com sucesso.',
+        message: alertaRodizio
+          ? `Escala de motoristas confirmada com sucesso.\n\n${alertaRodizio.mensagem}`
+          : 'Escala de motoristas confirmada com sucesso.',
       });
     } catch (error) {
       setPopupResultado({
@@ -359,7 +483,7 @@ export default function AlocarRotaScreen() {
         visible={modalConfirmarVisible}
         type="warning"
         title="Confirmar alocação?"
-        message={`O ônibus e o motorista selecionados serão associados à rota ${rota?.nome ?? ''} em ${formatarDataCurta(dataIso)}. As alocações de todas as rotas do dia também serão salvas.`}
+        message={`O ônibus e o motorista selecionados serão associados à rota ${rota?.nome ?? ''} em ${formatarDataCurta(dataIso)}. As alocações de todas as rotas do dia também serão salvas.${houveTrocaDeOnibus() ? `\n\n${MENSAGEM_ALERTA_RODIZIO}` : ''}`}
         confirmText="Confirmar"
         cancelText="Cancelar"
         onConfirm={handleConfirmarAlocacao}
@@ -426,6 +550,9 @@ export default function AlocarRotaScreen() {
           <Text variant="bodySmall" style={styles.headerSubtitle}>
             {formatarDataCurta(dataIso)}
             {faculdadesRota.length > 0 ? ` • ${faculdadesRota.join(', ')}` : ''}
+            {totalAlunosRota > 0
+              ? ` • ${totalAlunosRota} ${totalAlunosRota === 1 ? 'aluno na rota' : 'alunos na rota'}`
+              : ''}
           </Text>
         </View>
       </View>
@@ -443,6 +570,11 @@ export default function AlocarRotaScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {diaPassado ? (
+            <View style={styles.avisoDiaPassado} testID="aviso-dia-passado">
+              <Text style={styles.avisoDiaPassadoTexto}>{MENSAGEM_DIA_PASSADO}</Text>
+            </View>
+          ) : null}
           {formularios.length === 0 ? (
             <View style={styles.emptyBox}>
               <Text style={styles.emptyText}>
@@ -450,17 +582,27 @@ export default function AlocarRotaScreen() {
               </Text>
             </View>
           ) : (
-            formularios.map((formulario, indice) => {
+            formularios.map((formulario) => {
               const calculo = calcular(formulario);
               const opcoesOnibus = obterOpcoesOnibus(formulario);
               const opcoesMotoristas = obterOpcoesMotoristas(formulario);
+              const formulariosMesmoTurno = formularios.filter(
+                (item) => item.turno === formulario.turno,
+              );
+              const indiceNoTurno = formulariosMesmoTurno.findIndex(
+                (item) => item.chave === formulario.chave,
+              );
               const tituloTurno = formulario.turno === 'ida' ? 'Ida' : 'Volta';
+              const tituloCard =
+                formulariosMesmoTurno.length > 1
+                  ? `Viagem de ${tituloTurno} • Veículo ${indiceNoTurno + 1}`
+                  : `Viagem de ${tituloTurno}`;
 
               return (
                 <Surface key={formulario.chave} style={styles.veiculoCard} elevation={0}>
                   <View style={styles.veiculoHeader}>
                     <Text variant="titleMedium" style={styles.veiculoTitle}>
-                      Veículo {indice + 1}
+                      {tituloCard}
                     </Text>
                     <View style={styles.turnoBadge}>
                       <Text style={styles.turnoBadgeText}>{tituloTurno}</Text>
@@ -522,7 +664,7 @@ export default function AlocarRotaScreen() {
                         !calculo.dentroDaCapacidade && styles.previaAlertText,
                       ]}
                     >
-                      {calculo.total} alunos alocados
+                      {calculo.total} {calculo.total === 1 ? 'aluno alocado' : 'alunos alocados'} na {formulario.turno}
                     </Text>
 
                     <View style={styles.previewGridRow}>
@@ -589,7 +731,7 @@ export default function AlocarRotaScreen() {
               mode="contained"
               onPress={handleIniciarAlocacao}
               loading={salvando}
-              disabled={salvando || formularios.length === 0}
+              disabled={salvando || formularios.length === 0 || diaPassado}
               style={styles.btnConfirmar}
               contentStyle={styles.btnContent}
               buttonColor="#3E5F90"
@@ -723,6 +865,17 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#191C20',
     fontSize: 18,
+  },
+  avisoDiaPassado: {
+    backgroundColor: '#FFF4E5',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  avisoDiaPassadoTexto: {
+    fontSize: 13,
+    color: '#92400E',
+    lineHeight: 18,
   },
   previaAlertText: {
     color: '#8B261D',

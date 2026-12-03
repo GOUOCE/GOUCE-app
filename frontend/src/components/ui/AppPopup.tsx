@@ -13,6 +13,8 @@ export interface AppPopupProps {
   confirmText?: string;
   cancelText?: string;
   confirmColor?: string;
+  confirmDisabled?: boolean;
+  confirmLoading?: boolean;
   onConfirm?: () => void;
   onCancel?: () => void;
   onDismiss: () => void;
@@ -26,6 +28,8 @@ export function AppPopup({
   confirmText = 'Entendido',
   cancelText,
   confirmColor,
+  confirmDisabled = false,
+  confirmLoading = false,
   onConfirm,
   onCancel,
   onDismiss,
@@ -124,6 +128,8 @@ export function AppPopup({
               <Button
                 mode="contained"
                 onPress={handleConfirm}
+                disabled={confirmDisabled}
+                loading={confirmLoading}
                 style={[
                   styles.confirmBtn,
                   confirmColor ? { backgroundColor: confirmColor } : { backgroundColor: theme.colors.primary }

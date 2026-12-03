@@ -63,6 +63,7 @@ class ObterPerfilAlunoUseCase:
             sigla_faculdade=sigla_faculdade,
             campus=campus_faculdade,
             bairro=nome_bairro,
+            bairro_id=aluno.bairro_id if aluno and isinstance(aluno.bairro_id, int) else None,
             curso=aluno.curso if aluno else None,
             semestre_atual=aluno.semestre_atual if aluno else None,
             periodo_ingresso=aluno.periodo_ingresso if aluno else None,
