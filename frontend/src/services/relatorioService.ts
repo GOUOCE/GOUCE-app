@@ -1,4 +1,5 @@
 import { api } from '@/api/api';
+import { getErrorMessage } from '@/utils/errorUtils';
 import { bairroService } from '@/services/bairroService';
 import { faculdadeService } from '@/services/faculdadeService';
 import { File, Paths } from 'expo-file-system';
@@ -17,6 +18,15 @@ export interface OpcoesFiltro {
   tiposRelatorio: OpcaoSelect[];
   faculdades: OpcaoSelect[];
   bairros: OpcaoSelect[];
+  /** true quando faculdades ou bairros não puderam ser carregados. */
+  falhaAoCarregarListas: boolean;
+}
+
+export type CausaErroRelatorio = 'conexao' | 'sessao' | 'permissao' | 'validacao' | 'generico';
+
+export interface ErroRelatorio {
+  causa: CausaErroRelatorio;
+  mensagem: string;
 }
 
 export interface FiltrosForm {
@@ -134,6 +144,55 @@ export function formatarPercentualRelatorio(valor: number): string {
   return `${valor.toFixed(1).replace('.', ',')}%`;
 }
 
+export const MENSAGEM_FALHA_LISTAS = 'Não foi possível carregar faculdades e bairros. Tente novamente.';
+
+export type ResultadoData = { iso: string } | { erro: string };
+
+/**
+ * Converte DD/MM/YYYY (dia e mês podem ter 1 ou 2 dígitos) em AAAA-MM-DD.
+ * Recusa outros formatos (inclusive AAAA-MM-DD) e datas que não existem no calendário (ex.: 31/02/2026).
+ */
+export function converterDataBrParaIso(texto: string): ResultadoData {
+  const correspondencia = texto.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!correspondencia) return { erro: 'Use o formato DD/MM/YYYY.' };
+  const dia = Number(correspondencia[1]);
+  const mes = Number(correspondencia[2]);
+  const ano = Number(correspondencia[3]);
+  const data = new Date(ano, mes - 1, dia);
+  const existe =
+    ano >= 1900 &&
+    data.getFullYear() === ano &&
+    data.getMonth() === mes - 1 &&
+    data.getDate() === dia;
+  if (!existe) return { erro: 'Data inexistente. Confira o dia e o mês.' };
+  return { iso: `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}` };
+}
+
+/** Diferencia conexão, sessão, permissão e validação do servidor para a mensagem exibida. */
+export function classificarErroRelatorio(erro: any, acao: 'gerar' | 'exportar' = 'gerar'): ErroRelatorio {
+  const verbo = acao === 'gerar' ? 'gerar o relatório' : 'exportar o relatório';
+  const status = erro?.response?.status;
+  if (!erro?.response) {
+    return {
+      causa: 'conexao',
+      mensagem: 'Sem conexão com o servidor. Verifique sua internet e tente novamente.',
+    };
+  }
+  if (status === 401) {
+    return { causa: 'sessao', mensagem: 'Sua sessão expirou. Entre novamente para continuar.' };
+  }
+  if (status === 403) {
+    return { causa: 'permissao', mensagem: 'Você não tem permissão para gerar relatórios.' };
+  }
+  if (status === 400 || status === 422) {
+    return {
+      causa: 'validacao',
+      mensagem: getErrorMessage(erro, 'Os filtros informados não são válidos. Revise o período e tente novamente.'),
+    };
+  }
+  return { causa: 'generico', mensagem: `Não foi possível ${verbo}. Tente novamente.` };
+}
+
 export function formatarDataRelatorio(dataIso: string): string {
   const [ano, mes, dia] = dataIso.split('-');
   return dia && mes && ano ? `${dia}/${mes}/${ano}` : dataIso;
@@ -227,6 +286,8 @@ export const relatorioService = {
       tiposRelatorio,
       faculdades: [{ label: 'Todas as faculdades', value: 'todas' }, ...faculdades],
       bairros: [{ label: 'Todos os bairros', value: 'todos' }, ...bairros],
+      falhaAoCarregarListas:
+        faculdadesResultado.status === 'rejected' || bairrosResultado.status === 'rejected',
     };
   },
 

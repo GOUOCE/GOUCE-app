@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, ScrollView, TouchableOpacity, Modal } from 'react-native';
-import { Text, Button, Surface, TextInput } from 'react-native-paper';
+import { Text, Button, Surface } from 'react-native-paper';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, ChevronDown, ClipboardList, Building2 } from 'lucide-react-native';
+import { ChevronLeft, ChevronDown, ClipboardList, Building2, MapPin } from 'lucide-react-native';
 
+import { CampoData } from '@/components/ui/CampoData';
+import { formatarDataBr } from '@/utils/formatarData';
 import {
   relatorioService,
+  converterDataBrParaIso,
+  MENSAGEM_FALHA_LISTAS,
   ErrosForm,
   TipoRelatorio,
   OpcaoSelect,
@@ -15,12 +19,20 @@ export default function FiltrosRelatorioScreen() {
   const router = useRouter();
 
   const [tipo, setTipo] = useState<TipoRelatorio>('geral');
-  const [dataInicial, setDataInicial] = useState('01/09/2026');
-  const [dataFinal, setDataFinal] = useState('20/10/2026');
+  // Período padrão: do primeiro dia do mês corrente até hoje.
+  const [dataInicial, setDataInicial] = useState(() => {
+    const hoje = new Date();
+    return formatarDataBr(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+  });
+  const [dataFinal, setDataFinal] = useState(() => formatarDataBr(new Date()));
   const [faculdadeId, setFaculdadeId] = useState('todas');
+  const [bairroId, setBairroId] = useState('todos');
 
   const [tiposRelatorio, setTiposRelatorio] = useState<OpcaoSelect[]>([]);
   const [faculdades, setFaculdades] = useState<OpcaoSelect[]>([]);
+  const [bairros, setBairros] = useState<OpcaoSelect[]>([]);
+  const [falhaListas, setFalhaListas] = useState(false);
+  const [tentativaListas, setTentativaListas] = useState(0);
 
   const [erros, setErros] = useState<ErrosForm>({});
   const [carregandoOpcoes, setCarregandoOpcoes] = useState(false);
@@ -42,12 +54,17 @@ export default function FiltrosRelatorioScreen() {
     let ativo = true;
     async function carregar() {
       setCarregandoOpcoes(true);
+      setFalhaListas(false);
       try {
         const dados = await relatorioService.obterOpcoesFiltros();
         if (ativo) {
           setTiposRelatorio(dados.tiposRelatorio || []);
           setFaculdades(dados.faculdades || []);
+          setBairros(dados.bairros || []);
+          setFalhaListas(Boolean(dados.falhaAoCarregarListas));
         }
+      } catch {
+        if (ativo) setFalhaListas(true);
       } finally {
         if (ativo) {
           setCarregandoOpcoes(false);
@@ -58,7 +75,7 @@ export default function FiltrosRelatorioScreen() {
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [tentativaListas]);
 
   const abrirPicker = (title: string, options: OpcaoSelect[], onSelect: (val: string) => void) => {
     setModalPicker({ visible: true, title, options, onSelect });
@@ -69,53 +86,28 @@ export default function FiltrosRelatorioScreen() {
     return achado ? achado.label : 'Selecionar';
   };
 
-  const converterParaDate = (strData: string): Date | null => {
-    const partesBarra = strData.split('/');
-    if (partesBarra.length === 3) {
-      const [dia, mes, ano] = partesBarra.map(Number);
-      if (dia && mes && ano && ano > 1900) {
-        return new Date(ano, mes - 1, dia);
-      }
-    }
-
-    const partesHifen = strData.split('-');
-    if (partesHifen.length === 3) {
-      const [ano, mes, dia] = partesHifen.map(Number);
-      if (dia && mes && ano && ano > 1900) {
-        return new Date(ano, mes - 1, dia);
-      }
-    }
-
-    return null;
-  };
-
-  const converterParaIso = (strData: string): string | null => {
-    const d = converterParaDate(strData);
-    if (!d || isNaN(d.getTime())) return null;
-    const ano = d.getFullYear();
-    const mes = String(d.getMonth() + 1).padStart(2, '0');
-    const dia = String(d.getDate()).padStart(2, '0');
-    return `${ano}-${mes}-${dia}`;
-  };
-
   const handleGerarRelatorio = () => {
     const proximosErros: ErrosForm = {};
 
     if (!tipo) proximosErros.tipo = 'Selecione o tipo de relatório.';
 
-    const inicioIso = converterParaIso(dataInicial);
-    const fimIso = converterParaIso(dataFinal);
+    let inicioIso: string | null = null;
+    let fimIso: string | null = null;
 
     if (!dataInicial.trim()) {
       proximosErros.dataInicial = 'Data inicial obrigatória.';
-    } else if (!inicioIso) {
-      proximosErros.dataInicial = 'Use o formato DD/MM/YYYY.';
+    } else {
+      const convertida = converterDataBrParaIso(dataInicial);
+      if ('erro' in convertida) proximosErros.dataInicial = convertida.erro;
+      else inicioIso = convertida.iso;
     }
 
     if (!dataFinal.trim()) {
       proximosErros.dataFinal = 'Data final obrigatória.';
-    } else if (!fimIso) {
-      proximosErros.dataFinal = 'Use o formato DD/MM/YYYY.';
+    } else {
+      const convertida = converterDataBrParaIso(dataFinal);
+      if ('erro' in convertida) proximosErros.dataFinal = convertida.erro;
+      else fimIso = convertida.iso;
     }
 
     if (inicioIso && fimIso && inicioIso > fimIso) {
@@ -132,6 +124,7 @@ export default function FiltrosRelatorioScreen() {
         dataInicial: inicioIso as string,
         dataFinal: fimIso as string,
         faculdadeId,
+        bairroId,
       },
     });
   };
@@ -193,39 +186,29 @@ export default function FiltrosRelatorioScreen() {
         {/* Início e Fim com 'até' centralizado */}
         <View style={styles.datesRow}>
           <View style={styles.dateCol}>
-            <Text variant="labelMedium" style={styles.inputLabel}>Início *</Text>
-            <TextInput
-              mode="outlined"
+            <CampoData
+              label="Início *"
               value={dataInicial}
-              onChangeText={(texto) => {
+              erro={erros.dataInicial}
+              onChange={(texto) => {
                 setDataInicial(texto);
                 setErros((estado) => ({ ...estado, dataInicial: undefined, dataFinal: undefined }));
               }}
-              placeholder="DD/MM/YYYY"
-              style={styles.dateInput}
-              outlineColor={erros.dataInicial ? '#BA1A1A' : '#74777F'}
-              activeOutlineColor={erros.dataInicial ? '#BA1A1A' : '#3E5F90'}
             />
-            {erros.dataInicial && <Text style={styles.errorTextDate}>{erros.dataInicial}</Text>}
           </View>
 
           <Text style={styles.ateText}>até</Text>
 
           <View style={styles.dateCol}>
-            <Text variant="labelMedium" style={styles.inputLabel}>Fim *</Text>
-            <TextInput
-              mode="outlined"
+            <CampoData
+              label="Fim *"
               value={dataFinal}
-              onChangeText={(texto) => {
+              erro={erros.dataFinal}
+              onChange={(texto) => {
                 setDataFinal(texto);
                 setErros((estado) => ({ ...estado, dataFinal: undefined }));
               }}
-              placeholder="DD/MM/YYYY"
-              style={styles.dateInput}
-              outlineColor={erros.dataFinal ? '#BA1A1A' : '#74777F'}
-              activeOutlineColor={erros.dataFinal ? '#BA1A1A' : '#3E5F90'}
             />
-            {erros.dataFinal && <Text style={styles.errorTextDate}>{erros.dataFinal}</Text>}
           </View>
         </View>
 
@@ -243,6 +226,31 @@ export default function FiltrosRelatorioScreen() {
             <ChevronDown size={20} color="#666" />
           </TouchableOpacity>
         </View>
+
+        {/* Localidade/Bairro */}
+        <View style={styles.inputBox}>
+          <Text variant="labelMedium" style={styles.inputLabel}>Bairro/Localidade</Text>
+          <TouchableOpacity
+            style={styles.selectBox}
+            onPress={() => abrirPicker('Selecione o Bairro', bairros, setBairroId)}
+            testID="seletor-bairro"
+          >
+            <View style={styles.selectLeftRow}>
+              <MapPin size={20} color="#191C20" />
+              <Text style={styles.selectText}>{getLabelPorValor(bairros, bairroId)}</Text>
+            </View>
+            <ChevronDown size={20} color="#666" />
+          </TouchableOpacity>
+        </View>
+
+        {falhaListas && (
+          <View style={styles.avisoFalha} testID="aviso-falha-listas">
+            <Text style={styles.avisoFalhaTexto}>{MENSAGEM_FALHA_LISTAS}</Text>
+            <TouchableOpacity onPress={() => setTentativaListas((n) => n + 1)} testID="tentar-listas">
+              <Text style={styles.avisoFalhaAcao}>Tentar novamente</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Botão Gerar Relatório */}
         <View style={styles.actionContainer}>
@@ -364,6 +372,23 @@ const styles = StyleSheet.create({
     color: '#43474E',
     fontSize: 14,
     lineHeight: 20,
+  },
+  avisoFalha: {
+    backgroundColor: '#FFDAD6',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+    gap: 6,
+  },
+  avisoFalhaTexto: {
+    color: '#93000A',
+    fontSize: 13,
+  },
+  avisoFalhaAcao: {
+    color: '#93000A',
+    fontSize: 13,
+    fontWeight: 'bold',
+    textDecorationLine: 'underline',
   },
   modalOverlay: {
     flex: 1,

@@ -5,8 +5,12 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, Printer } from 'lucide-react-native';
 
 import { AppPopup, PopupType } from '@/components/ui/AppPopup';
+import { useAuth } from '@/contexts/AuthContext';
 import {
+  ErroRelatorio,
   FiltrosRelatorioPayload,
+  TotalCategoriaRelatorioDTO,
+  classificarErroRelatorio,
   FormatoExportacao,
   RelatorioTransporteDTO,
   formatarDataRelatorio,
@@ -29,7 +33,9 @@ export default function ResultadoRelatorioScreen() {
     dataInicial?: string;
     dataFinal?: string;
     faculdadeId?: string;
+    bairroId?: string;
   }>();
+  const { signOut } = useAuth();
 
   const filtros = useMemo<FiltrosRelatorioPayload>(
     () => ({
@@ -37,13 +43,15 @@ export default function ResultadoRelatorioScreen() {
       dataInicial: params.dataInicial || '',
       dataFinal: params.dataFinal || '',
       faculdadeId: params.faculdadeId,
+      bairroId: params.bairroId,
     }),
-    [params.tipo, params.dataInicial, params.dataFinal, params.faculdadeId],
+    [params.tipo, params.dataInicial, params.dataFinal, params.faculdadeId, params.bairroId],
   );
 
   const [relatorio, setRelatorio] = useState<RelatorioTransporteDTO | null>(null);
   const [loading, setLoading] = useState(true);
-  const [erroCarregar, setErroCarregar] = useState<string | null>(null);
+  const [erroCarregar, setErroCarregar] = useState<ErroRelatorio | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [modalExportarVisible, setModalExportarVisible] = useState(false);
   const [formatoExportacao, setFormatoExportacao] = useState<FormatoExportacao>('pdf');
   const [feedback, setFeedback] = useState<Feedback>({
@@ -61,8 +69,8 @@ export default function ResultadoRelatorioScreen() {
       try {
         const resposta = await relatorioService.gerarRelatorio(filtros);
         if (ativo) setRelatorio(resposta);
-      } catch {
-        if (ativo) setErroCarregar('Não foi possível gerar o relatório. Verifique os filtros e tente novamente.');
+      } catch (erro) {
+        if (ativo) setErroCarregar(classificarErroRelatorio(erro, 'gerar'));
       } finally {
         if (ativo) setLoading(false);
       }
@@ -72,9 +80,29 @@ export default function ResultadoRelatorioScreen() {
     return () => {
       ativo = false;
     };
-  }, [filtros]);
+  }, [filtros, tentativa]);
 
   const semResultados = Boolean(relatorio?.mensagem);
+  const tipoExibido = relatorio?.filtros.tipo ?? filtros.tipo;
+  const mostrarResumo = tipoExibido !== 'motoristas';
+  const mostrarMotoristas = tipoExibido !== 'agendamentos_embarques';
+
+  const renderCategorias = (titulo: string, itens: TotalCategoriaRelatorioDTO[]) =>
+    itens.length > 0 ? (
+      <>
+        <Text variant="titleMedium" style={styles.sectionTitle}>{titulo}</Text>
+        <Surface style={styles.motoristasCard} elevation={0}>
+          {itens.map((item, indice) => (
+            <View key={`${item.nome}-${indice}`} style={[styles.motoristaRow, indice > 0 && styles.rowBorder]}>
+              <Text style={styles.motNome}>{item.nome}</Text>
+              <Text style={styles.motSub}>
+                Agendamentos {item.agendamentos} • Embarques {item.embarques} • Faltas {item.faltas} • Pendentes {item.pendentes}
+              </Text>
+            </View>
+          ))}
+        </Surface>
+      </>
+    ) : null;
 
   const handleConfirmarExportacao = async () => {
     setModalExportarVisible(false);
@@ -86,12 +114,13 @@ export default function ResultadoRelatorioScreen() {
         title: 'Exportação concluída',
         message: `Arquivo ${nomeArquivo} gerado com sucesso.`,
       });
-    } catch {
+    } catch (erro) {
+      const classificado = classificarErroRelatorio(erro, 'exportar');
       setFeedback({
         visible: true,
         type: 'error',
         title: 'Erro na exportação',
-        message: 'Não foi possível exportar o relatório. Tente novamente.',
+        message: classificado.mensagem,
       });
     }
   };
@@ -135,7 +164,7 @@ export default function ResultadoRelatorioScreen() {
 
               <TouchableOpacity style={styles.radioRow} onPress={() => setFormatoExportacao('planilha')}>
                 <RadioButton value="planilha" color="#3E5F90" />
-                <Text style={styles.radioLabel}>Planilha (.csv)</Text>
+                <Text style={styles.radioLabel}>Planilha (.xlsx)</Text>
               </TouchableOpacity>
             </RadioButton.Group>
 
@@ -181,6 +210,11 @@ export default function ResultadoRelatorioScreen() {
               {relatorio?.filtros.faculdade_nome || 'Todas as faculdades'}
             </Text>
           </Surface>
+          <Surface style={styles.chip} elevation={0}>
+            <Text style={styles.chipText} testID="chip-bairro">
+              {relatorio?.filtros.bairro_nome || 'Todos os bairros'}
+            </Text>
+          </Surface>
         </View>
 
         {loading ? (
@@ -189,7 +223,18 @@ export default function ResultadoRelatorioScreen() {
           </View>
         ) : erroCarregar ? (
           <View style={styles.emptyContainer}>
-            <Text variant="bodyLarge" style={styles.emptyText}>{erroCarregar}</Text>
+            <Text variant="bodyLarge" style={styles.emptyText} testID="erro-relatorio">
+              {erroCarregar.mensagem}
+            </Text>
+            {erroCarregar.causa === 'sessao' ? (
+              <Button mode="contained" buttonColor="#3E5F90" style={styles.btnRepetir} onPress={() => signOut()}>
+                Entrar novamente
+              </Button>
+            ) : (
+              <Button mode="contained" buttonColor="#3E5F90" style={styles.btnRepetir} onPress={() => setTentativa((n) => n + 1)}>
+                Tentar novamente
+              </Button>
+            )}
           </View>
         ) : semResultados ? (
           <View style={styles.emptyContainer}>
@@ -197,38 +242,77 @@ export default function ResultadoRelatorioScreen() {
           </View>
         ) : relatorio ? (
           <View style={styles.resultsContent}>
-            {/* Seção Resultado Geral */}
-            <Text variant="titleMedium" style={styles.sectionTitle}>Resultado geral</Text>
-            <Surface style={styles.consolidadoCard} elevation={0}>
-              <View style={styles.gridRow}>
-                <View style={styles.gridCol}>
-                  <Text style={styles.cardLabel}>Agendamentos</Text>
-                  <Text style={styles.cardValue}>{relatorio.total_agendamentos}</Text>
-                </View>
-                <View style={styles.gridCol}>
-                  <Text style={styles.cardLabel}>Embarques</Text>
-                  <Text style={styles.cardValue}>
-                    {relatorio.total_embarques} ({formatarPercentualRelatorio(relatorio.taxa_comparecimento)})
-                  </Text>
-                </View>
-              </View>
+            {/* Seção Resultado Geral (não se aplica ao relatório de Motoristas) */}
+            {mostrarResumo && (
+              <>
+                <Text variant="titleMedium" style={styles.sectionTitle}>Resultado geral</Text>
+                <Surface style={styles.consolidadoCard} elevation={0}>
+                  <View style={styles.gridRow}>
+                    <View style={styles.gridCol}>
+                      <Text style={styles.cardLabel}>Agendamentos</Text>
+                      <Text style={styles.cardValue}>{relatorio.total_agendamentos}</Text>
+                    </View>
+                    <View style={styles.gridCol}>
+                      <Text style={styles.cardLabel}>Embarques</Text>
+                      <Text style={styles.cardValue}>
+                        {relatorio.total_embarques} ({formatarPercentualRelatorio(relatorio.taxa_comparecimento)})
+                      </Text>
+                    </View>
+                  </View>
 
-              <View style={styles.gridRow}>
-                <View style={styles.gridCol}>
-                  <Text style={styles.cardLabel}>Faltas registradas</Text>
-                  <Text style={styles.cardValue}>
-                    {relatorio.total_faltas} ({formatarPercentualRelatorio(relatorio.taxa_faltas)})
-                  </Text>
-                </View>
-                <View style={styles.gridCol}>
-                  <Text style={styles.cardLabel}>Rota com maior demanda</Text>
-                  <Text style={styles.cardValue}>{relatorio.rota_maior_demanda}</Text>
-                </View>
-              </View>
-            </Surface>
+                  <View style={styles.gridRow}>
+                    <View style={styles.gridCol}>
+                      <Text style={styles.cardLabel}>Faltas registradas</Text>
+                      <Text style={styles.cardValue}>
+                        {relatorio.total_faltas} ({formatarPercentualRelatorio(relatorio.taxa_faltas)})
+                      </Text>
+                    </View>
+                    <View style={styles.gridCol}>
+                      <Text style={styles.cardLabel}>Pendentes</Text>
+                      <Text style={styles.cardValue} testID="total-pendentes">{relatorio.total_pendentes}</Text>
+                    </View>
+                  </View>
 
-            {/* Seção Dias Trabalhados por Motorista */}
-            {relatorio.motoristas.length > 0 && (
+                  <View style={styles.gridRow}>
+                    <View style={styles.gridColCheia}>
+                      <Text style={styles.cardLabel}>Rota com maior demanda</Text>
+                      <Text style={styles.cardValue}>{relatorio.rota_maior_demanda}</Text>
+                    </View>
+                  </View>
+                </Surface>
+
+                {renderCategorias('Quantidade por faculdade', relatorio.por_faculdade)}
+                {renderCategorias('Quantidade por bairro', relatorio.por_bairro)}
+
+                {relatorio.linhas.length > 0 && (
+                  <>
+                    <Text variant="titleMedium" style={styles.sectionTitle}>Detalhamento por dia e rota</Text>
+                    <Surface style={styles.motoristasCard} elevation={0}>
+                      {relatorio.linhas.map((linha, indice) => (
+                        <View
+                          key={`${linha.data}-${linha.rota}-${indice}`}
+                          style={[styles.motoristaRow, indice > 0 && styles.rowBorder]}
+                          testID="linha-detalhamento"
+                        >
+                          <Text style={styles.motNome}>
+                            {formatarDataRelatorio(linha.data)} • {linha.rota}
+                          </Text>
+                          <Text style={styles.motSub}>
+                            Agendados {linha.agendados} • Embarques {linha.embarques} • Faltas {linha.faltas} • Pendentes {linha.pendentes} • Presença {formatarPercentualRelatorio(linha.taxa_presenca)}
+                          </Text>
+                          {linha.localidades.length > 0 && (
+                            <Text style={styles.motSub}>Localidades: {linha.localidades.join(', ')}</Text>
+                          )}
+                        </View>
+                      ))}
+                    </Surface>
+                  </>
+                )}
+              </>
+            )}
+
+            {/* Seção Motoristas: dias trabalhados, rotas e escala */}
+            {mostrarMotoristas && relatorio.motoristas.length > 0 && (
               <>
                 <Text variant="titleMedium" style={styles.sectionTitle}>Dias trabalhados por motorista</Text>
                 <Surface style={styles.motoristasCard} elevation={0}>
@@ -241,6 +325,9 @@ export default function ResultadoRelatorioScreen() {
                       <Text style={styles.motSub}>
                         {motorista.dias_trabalhados} dias • {motorista.rotas_alocadas}
                       </Text>
+                      {Boolean(motorista.escala) && (
+                        <Text style={styles.motSub} testID="escala-motorista">Escala: {motorista.escala}</Text>
+                      )}
                     </View>
                   ))}
                 </Surface>
@@ -305,6 +392,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
   },
+  btnRepetir: {
+    marginTop: 20,
+    borderRadius: 24,
+  },
   loadingBox: {
     paddingVertical: 60,
     alignItems: 'center',
@@ -341,6 +432,9 @@ const styles = StyleSheet.create({
   },
   gridCol: {
     width: '48%',
+  },
+  gridColCheia: {
+    width: '100%',
   },
   cardLabel: {
     fontSize: 12,
