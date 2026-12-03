@@ -31,7 +31,7 @@ export default function AdminLayout() {
       <Stack.Screen name="avisos" />
       <Stack.Screen name="rotas-principais" />
       <Stack.Screen name="rotas-complementares" />
-      <Stack.Screen name="logistica/embarque" />
+      <Stack.Screen name="logistica" />
       <Stack.Screen name="cadastrar-administrador" />
     </Stack>
   );
