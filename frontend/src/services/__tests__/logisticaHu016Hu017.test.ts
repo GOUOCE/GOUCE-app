@@ -22,6 +22,8 @@ import {
   logisticaService,
   manterSelecaoDisponivel,
   ehDiaPassado,
+  trocarOnibusNoTurno,
+  MENSAGEM_ALERTA_RODIZIO,
   AlocacaoDistribuicao,
   PreviaDistribuicao,
 } from '../logisticaService';
@@ -633,5 +635,38 @@ describe('ehDiaPassado (issue #542)', () => {
     expect(ehDiaPassado('2026-11-25', hoje)).toBe(false);
     expect(ehDiaPassado('2026-11-26', hoje)).toBe(false);
     expect(ehDiaPassado('2026-12-01', hoje)).toBe(false);
+  });
+});
+
+describe('Issue #581 - troca manual de ônibus fora do rodízio (AC-15)', () => {
+  it('inverte os ônibus de duas rotas no mesmo turno', () => {
+    const atuais = { 0: 'V2', 1: 'V1' };
+    const turnos = ['ida', 'ida'] as const;
+
+    const resultado = trocarOnibusNoTurno(atuais, [...turnos], 0, 'V1');
+
+    expect(resultado).toEqual({ 0: 'V1', 1: 'V2' });
+  });
+
+  it('não mexe em alocação de outro turno que usa o mesmo ônibus', () => {
+    const resultado = trocarOnibusNoTurno({ 0: 'V2', 1: 'V1' }, ['ida', 'volta'], 0, 'V1');
+
+    expect(resultado).toEqual({ 0: 'V1', 1: 'V1' });
+  });
+
+  it('escolher um ônibus livre só altera a própria alocação', () => {
+    const resultado = trocarOnibusNoTurno({ 0: 'V2', 1: 'V1' }, ['ida', 'ida'], 0, 'V3');
+
+    expect(resultado).toEqual({ 0: 'V3', 1: 'V1' });
+  });
+
+  it('sem ônibus atual não há com o que trocar: a outra rota não é limpa', () => {
+    const resultado = trocarOnibusNoTurno({ 0: '', 1: 'V1' }, ['ida', 'ida'], 0, 'V1');
+
+    expect(resultado[1]).toBe('V1');
+  });
+
+  it('usa o texto do AC-15 da HU-016', () => {
+    expect(MENSAGEM_ALERTA_RODIZIO).toContain('voltará para a rota designada no rodízio no dia seguinte');
   });
 });
