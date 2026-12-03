@@ -10,7 +10,23 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL or not DATABASE_URL.startswith("postgresql"):
     raise ValueError("DATABASE_URL deve apontar para um banco PostgreSQL")
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+# O FastAPI roda rotas e dependências síncronas num pool de 40 threads (anyio).
+# Cada requisição abre uma sessão na dependência e só depois a rota executa em
+# outra thread. Se o pool de conexões for menor que o número de threads, as
+# requisições que já têm conexão esperam uma thread livre enquanto as demais
+# ocupam as threads esperando conexão: deadlock até o pool_timeout (issue #585).
+# Por isso pool_size + max_overflow deve ficar acima de 40 threads por worker.
+DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "20"))
+DB_MAX_OVERFLOW = int(os.getenv("DB_MAX_OVERFLOW", "40"))
+DB_POOL_TIMEOUT = int(os.getenv("DB_POOL_TIMEOUT", "30"))
+
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    pool_size=DB_POOL_SIZE,
+    max_overflow=DB_MAX_OVERFLOW,
+    pool_timeout=DB_POOL_TIMEOUT,
+)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -43,7 +59,12 @@ def create_tables():
         AlocacaoAlunoORM,
         AlocacaoDiariaORM,
     )
-    from src.modulos.avisos.model.entities.aviso import AvisoORM
+    from src.modulos.avisos.model.entities.aviso import (
+        AvisoORM,
+        DispositivoPushORM,
+        NotificacaoEnvioORM,
+        NotificacaoORM,
+    )
 
     Base.metadata.create_all(bind=engine)
 

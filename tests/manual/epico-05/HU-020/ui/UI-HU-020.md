@@ -12,16 +12,16 @@
 | Base do planejamento | Front da branch `feature/front-hu020`, commit `b7e7df6c`, sobre a `develop` `75269513` (back do rodízio já na `develop`); o cartão, as telas `rodizio` e `configurar-rodizio` e o `rodizioService` **não estão na `develop`** |
 | Branch de planejamento | `test/planejamento-api-ui-hu-020`, com entrega para `develop` |
 | Revisão do planejamento | 30/11/2026 — requisitos 7.6.5 (HU-020), BDD `HU-020.feature` e leitura do código |
-| Ambiente | A preencher — navegador (versão web) ou celular, URL, SHAs do front (`feature/front-hu020` `b7e7df6c`) e da API; banco limpo, fuso America/Fortaleza |
+| Ambiente | Build A: `feature/front-hu020` `b7e7df6c`, Expo web `http://localhost:8302`; Build B (mesclado localmente com a develop `bcfe8e4f`, merge `11f26d2e`, sem commit/push): `http://localhost:8303`, usado em parte do CT-003 (aberto por engano, resultado idêntico ao build A), no CT-009 (visualização das datas e tentativa de troca) e nos perfis do CT-010; UI-001 executado só no build A. API: develop `bcfe8e4f` (já com os PRs #577 e #562), `http://localhost:8120`. Stack isolada `atu-qa-hu020-ui`: PostgreSQL porta 5434 (banco `hu020ui_qa`), MinIO 9010/9011. Migration Alembic head `89_rodizio_ativo_unico`. Navegador Brave 1.86.148 (Chromium 144.0.7559.133, 64 bits). Fuso America/Fortaleza. Branch de execução `test/execucao-ui-hu-020` (criada da develop `bcfe8e4f`, sem commits) |
 | Total de casos | 10 |
-| Última execução | Não realizada |
+| Última execução | 30/11/2026 (CT-001 a CT-006 e passagens A e C do CT-007) e 01/12/2026 (passagem B do CT-007 e CT-008 a CT-010) |
 | Testador | Cauan Ricardo — execução manual; LLM — massa e conferência de API/banco |
 
 ## Resultado geral
 
 | Situação | Total | ✅ Passaram | ❌ Falharam | ⚠️ Parciais | 🚫 Bloqueados | ⏳ Pendentes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ⏳ Não executada | 10 | 0 | 0 | 0 | 0 | 10 |
+| Execução de 30/11 e 01/12/2026 | 10 | 3 | 3 | 4 | 0 | 0 |
 
 ## Pré-condições
 
@@ -42,31 +42,31 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU020-UI-001 | Acesso ao Rodízio de Frota pelo painel logístico | Administrador autenticado; aba Logística; sem rodízio ativo. | Painel com o cartão Rodízio de Frota; toque abre a tela; voltar retorna ao painel. | ⏳ PENDENTE | BDD: cartão visível (HU-020 implementada). |
-| CT-HU020-UI-002 | Tela Rodízio de Frota: padrão vigente e rotas ativas | Sem rodízio; com rodízio vigente de 4 semanas (CT-HU020-API-007); rota P3 inativada; ônibus V3 inativado depois de confirmado. | Mostra “Nenhum rodízio configurado” ou o padrão vigente por rota e turno e só as rotas ativas. | ⏳ PENDENTE | BDD: rotas ativas com o ônibus vinculado (AC-01); a tela lista só o padrão e as rotas. |
+| CT-HU020-UI-001 | Acesso ao Rodízio de Frota pelo painel logístico | Administrador autenticado; aba Logística; sem rodízio ativo. | Painel com o cartão Rodízio de Frota; toque abre a tela; voltar retorna ao painel. | ✅ PASSOU | Executado em 30/11/2026 (build A, 8302). Painel mostra os 3 cartões de Logística, inclusive Rodízio de Frota, com o texto esperado; toque abre `/logistica/rodizio` e a seta volta ao painel; reentrar mostra estado limpo. Build B (8303) não repetido — telas de rodízio idênticas entre os builds. |
+| CT-HU020-UI-002 | Tela Rodízio de Frota: padrão vigente e rotas ativas | Sem rodízio; com rodízio vigente de 4 semanas (CT-HU020-API-007); rota P3 inativada; ônibus V3 inativado depois de confirmado. | Mostra “Nenhum rodízio configurado” ou o padrão vigente por rota e turno e só as rotas ativas. | ⚠️ PARCIAL | Executado em 30/11/2026. Estado vazio e padrão vigente (itens apelido • placa, vigência) iguais à API e ao banco; P3 inativada sai de Rotas ativas. AC-01: Rotas ativas não mostra o ônibus vinculado (back não expõe o dado) — pendência de regra, sem issue. Ônibus do padrão inativado depois aparece só pela placa, sem aviso — lacuna de especificação, sem issue. |
 
 ### Seção B — Configuração e prévia
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU020-UI-003 | Configurar Rodízio: período, seletores de ônibus e valores iniciais | Sem rodízio: abrir **Configurar Rodízio**; com rodízio vigente: abrir de novo; abrir o seletor de cada rota e turno; V4 inativo; remover um ônibus. | Campos de data e semanas, um seletor por rota e turno, só ônibus ativos e opção de remover. | ⏳ PENDENTE | Risco de leitura: sem rodízio a tela já vem preenchida com o i-ésimo ônibus em cada rota. |
-| CT-HU020-UI-004 | Prévia da escala das próximas semanas e ausência de gravação | Troca P1→V2 e P2→V1 (ida e volta), S1 e 4 semanas; sair sem confirmar e reabrir; comparação com o CT-HU020-API-002. | Prévia com 4 semanas iguais às da API, semana 1 igual à configuração; sair sem confirmar não grava. | ⏳ PENDENTE | Risco de leitura: a prévia da API troca a semana 1; a tela só repete o que recebe. |
-| CT-HU020-UI-005 | Datas e semanas inválidas e atualização da prévia | Data de início `2026-02-30`, `23/11/2026`, vazia, em semana passada; semanas `0`, `53`, vazio e `abc`; digitar `12` no campo de semanas. | Mensagem de erro em português na prévia, sem tela quebrada; 1 e 52 aceitos; a prévia não atualiza com dado inválido. | ⏳ PENDENTE | Risco de leitura: o campo de data é texto livre; cada tecla chama a prévia; erros 422 de data trazem texto do servidor. |
-| CT-HU020-UI-006 | Alerta de capacidade na prévia: ajustar ou manter ciente do risco | V2 (2+1 = 3 lugares) em P1 com 4 reservas de ida na segunda S1; depois com 3; trocar para V1 (3+2); manter o alerta e confirmar. | Alerta com a mensagem do requisito acima da capacidade; sem alerta no limite; o administrador ajusta ou confirma mesmo assim. | ⏳ PENDENTE | BDD: FA-001; a demanda considera só a segunda-feira de cada semana. |
+| CT-HU020-UI-003 | Configurar Rodízio: período, seletores de ônibus e valores iniciais | Sem rodízio: abrir **Configurar Rodízio**; com rodízio vigente: abrir de novo; abrir o seletor de cada rota e turno; V4 inativo; remover um ônibus. | Campos de data e semanas, um seletor por rota e turno, só ônibus ativos e opção de remover. | ⚠️ PARCIAL | Executado em 30/11/2026. Data/semanas, seletores por rota ativa, lista só com ativos + Remover, conflito bloqueado e configuração gravada recarregada corretamente. Observação: sem rodízio a tela abre pré-preenchida com prévia e Confirmar já habilitados (nenhum AC/BDD proíbe) — pendência de regra. Seta de voltar sem fallback (GO_BACK) é defeito transversal, tratado no UI-010. |
+| CT-HU020-UI-004 | Prévia da escala das próximas semanas e ausência de gravação | Troca P1→V2 e P2→V1 (ida e volta), S1 e 4 semanas; sair sem confirmar e reabrir; comparação com o CT-HU020-API-002. | Prévia com 4 semanas iguais às da API, semana 1 igual à configuração; sair sem confirmar não grava. | ⚠️ PARCIAL | Executado em 30/11/2026. Prévia de 4 semanas idêntica à API em três configurações testadas; semana 1 respeita a escolha do administrador; sair sem confirmar não grava. Nenhum dado de quilometragem na tela, apesar do texto prometer equilíbrio de quilometragem — pendência de regra (RF-023). Observação de UX: prévia refeita a cada tecla, sem debounce (tela pisca). |
+| CT-HU020-UI-005 | Datas e semanas inválidas e atualização da prévia | Data de início `2026-02-30`, `23/11/2026`, vazia, em semana passada; semanas `0`, `53`, vazio e `abc`; digitar `12` no campo de semanas. | Mensagem de erro em português na prévia, sem tela quebrada; 1 e 52 aceitos; a prévia não atualiza com dado inválido. | ❌ FALHOU | Executado em 30/11/2026. `2026-02-30` passa na validação do cliente (só regex) e a tela mostra o 422 cru do servidor, em inglês, com o nome técnico do campo — falha prevista pela suíte. Demais variações (formato, 0/53, 1/52, dígito a dígito) corretas. Issue [#579](https://github.com/GOUOCE/GOUCE-app/issues/579). |
+| CT-HU020-UI-006 | Alerta de capacidade na prévia: ajustar ou manter ciente do risco | V2 (2+1 = 3 lugares) em P1 com 4 reservas de ida na segunda S1; depois com 3; trocar para V1 (3+2); manter o alerta e confirmar. | Alerta com a mensagem do requisito acima da capacidade; sem alerta no limite; o administrador ajusta ou confirma mesmo assim. | ✅ PASSOU | Executado em 30/11/2026. Alerta exibido com o texto exato do FA-001 quando a demanda excede a capacidade, ausente no limite; alerta não bloqueia a confirmação; popup e mensagem de sucesso conforme o AC-06. Observação de UX: o popup de confirmação não repete o alerta de capacidade pendente. |
 
 ### Seção C — Confirmação e efeitos
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU020-UI-007 | Confirmar o rodízio: popup, mensagem, retorno e substituição | Prévia válida; tocar em **Confirmar Rodízio**, cancelar no popup e confirmar; depois configurar outro rodízio e confirmar de novo. | Popup de confirmação, mensagem de sucesso “Rodízio configurado e aplicado com sucesso”, retorno à tela; cancelar não grava; reconfirmar substitui. | ⏳ PENDENTE | BDD: confirmar; AC-06. |
-| CT-HU020-UI-008 | Conflito de ônibus e ônibus inativo na configuração | V1 selecionado em P1 e P2 no mesmo turno; V1 em P1 na ida e na volta; V4 (inativo) fora da lista; V3 inativado depois de escolhido; nenhum ônibus selecionado. | Mensagem de conflito e nada gravado; ida e volta com o mesmo ônibus aceitos; inativo fora da lista e erro claro se for inativado depois. | ⏳ PENDENTE | BDD: RN-003 e FA-002; a validação do cliente usa um texto próprio. |
-| CT-HU020-UI-009 | O rodízio na Distribuição Logística do dia (HU-016) | Rodízio de 2 semanas confirmado em S1; reservas na quarta de S1, de S2 e de S3; abrir a **Distribuição Logística** de cada dia; trocar o ônibus de uma rota e confirmar. | A distribuição sugere o ônibus do rodízio da semana; fora da vigência não há influência; o alerta de ônibus diferente do rodízio aparece quando cabe. | ⏳ PENDENTE | BDD: AC-07, depende da HU-016; AC-15 da HU-016 (alerta de rodízio). |
+| CT-HU020-UI-007 | Confirmar o rodízio: popup, mensagem, retorno e substituição | Prévia válida; tocar em **Confirmar Rodízio**, cancelar no popup e confirmar; depois configurar outro rodízio e confirmar de novo. | Popup de confirmação, mensagem de sucesso “Rodízio configurado e aplicado com sucesso”, retorno à tela; cancelar não grava; reconfirmar substitui. | ❌ FALHOU | Executado em 30/11 e 01/12/2026. Cancelar não grava; confirmar mostra o popup e a mensagem de sucesso esperados; reconfirmar substitui corretamente o rodízio anterior. Duplo toque no botão Confirmar Rodízio do popup gera duas chamadas de confirmação (107 ms de intervalo) e uma configuração duplicada no histórico — falha prevista pela suíte. Issue [#580](https://github.com/GOUOCE/GOUCE-app/issues/580). |
+| CT-HU020-UI-008 | Conflito de ônibus e ônibus inativo na configuração | V1 selecionado em P1 e P2 no mesmo turno; V1 em P1 na ida e na volta; V4 (inativo) fora da lista; V3 inativado depois de escolhido; nenhum ônibus selecionado. | Mensagem de conflito e nada gravado; ida e volta com o mesmo ônibus aceitos; inativo fora da lista e erro claro se for inativado depois. | ✅ PASSOU | Executado em 01/12/2026. Conflito no mesmo turno bloqueado no cliente; mesmo ônibus na ida/volta aceito; V4 (inativo) fora da lista; V3 inativado após a escolha é recusado com o popup e a mensagem do FA-002, sem gravação; sem nenhum ônibus selecionado, mensagem e bloqueio corretos. Observações: lista/prévia não recarregam após o erro; mensagem não informa a placa. |
+| CT-HU020-UI-009 | O rodízio na Distribuição Logística do dia (HU-016) | Rodízio de 2 semanas confirmado em S1; reservas na quarta de S1, de S2 e de S3; abrir a **Distribuição Logística** de cada dia; trocar o ônibus de uma rota e confirmar. | A distribuição sugere o ônibus do rodízio da semana; fora da vigência não há influência; o alerta de ônibus diferente do rodízio aparece quando cabe. | ❌ FALHOU | Executado em 01/12/2026. A distribuição segue a rotação do rodízio (AC-07) nas 3 semanas, igual nos dois builds. O cenário literal do AC-15 (HU-016) — vincular manualmente um ônibus diferente do rodízio da semana — é recusado com 409 em vez de aceito com alerta, inclusive invertendo só os dois ônibus do próprio rodízio vigente; nada é persistido. A tela também não permite montar essa inversão entre rotas. Issue [#581](https://github.com/GOUOCE/GOUCE-app/issues/581). |
 
 ### Seção D — Falhas e acesso
 
 | ID | Cenário | Dados de entrada | Resultado esperado | Status | Observações |
 | --- | --- | --- | --- | --- | --- |
-| CT-HU020-UI-010 | Falha de comunicação e perfis sem acesso | API disponível e depois indisponível: abrir a tela, gerar a prévia e confirmar sem rede; religar e repetir; aluno, representante e sem sessão; endereço direto das telas do rodízio. | Erro explícito e botão de tentar de novo, sem prévia inventada nem sucesso falso; nada gravado; perfis sem acesso ao cartão e às telas. | ⏳ PENDENTE | BDD: RN-006; padrões de erro do front. |
+| CT-HU020-UI-010 | Falha de comunicação e perfis sem acesso | API disponível e depois indisponível: abrir a tela, gerar a prévia e confirmar sem rede; religar e repetir; aluno, representante e sem sessão; endereço direto das telas do rodízio. | Erro explícito e botão de tentar de novo, sem prévia inventada nem sucesso falso; nada gravado; perfis sem acesso ao cartão e às telas. | ⚠️ PARCIAL | Executado em 01/12/2026. API fora do ar: erro explícito em português, sem prévia inventada nem sucesso falso, nada gravado; recuperação e reenvio corretos (RNF-012). Aluno/representante sem acesso ao cartão/telas (RN-006), confirmado no build mesclado (B); no build A, uma ocorrência isolada e não reproduzida de mensagem de sessão enganosa (guarda idêntica nos dois builds). Defeitos transversais do front, fora da HU-020: seta/Entendido sem fallback (GO_BACK); sessão expirada após >8h sem uso mostra só "Não autenticado" sem redirecionar ao login (determinístico, interceptor de `api.ts`). |
 
 ## Detalhamento dos casos
 
@@ -92,8 +92,11 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Painel de Logística mostra os cartões Distribuição Logística, Lista de embarque e Rodízio de Frota, com o texto do cartão igual ao esperado ("Rodízio semanal dos ônibus entre as rotas ativas"); barra inferior com Painel, Cadastros, Logística, Mais.
+- Toque em Rodízio de Frota abre `/logistica/rodizio`; a seta de voltar retorna ao painel; reentrar mostra o mesmo estado limpo ("Nenhum rodízio configurado").
+- Nenhum cartão abriu tela quebrada ou inexistente.
+- Build B (8303, mesclado com a develop) não repetido: as telas de rodízio não foram alteradas pela develop nesse trecho.
+- Status: ✅ Passou (build A; build B não repetido).
 
 ---
 
@@ -120,8 +123,12 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Sem rodízio: texto do estado vazio igual ao esperado ("Nenhum rodízio configurado", "Configure o rodízio para definir o veículo de cada rota e turno.").
+- Com rodízio vigente: cabeçalho "Vigente desde dd/mm/aaaa • N semanas" e um item por rota/turno, na ordem rota→turno, ônibus como "apelido • placa" — igual à API e ao banco.
+- P3 inativada sai corretamente da seção "Rotas ativas".
+- ⚠️ AC-01: "Rotas ativas" mostra só o nome da rota, sem o ônibus vinculado — divergência confirmada; o back não expõe esse vínculo no contexto atual (`listar_contexto`). Sem AC/FA/BDD escrito cobrindo o esperado da suíte; registrado como pendência de regra para o PO, sem issue.
+- ⚠️ Ônibus do padrão inativado depois de confirmado aparece na tela só pela placa (sem apelido, sem alerta/sinalização) — `rodizio.tsx`: `descricaoOnibus(placa)` busca em `contexto.onibus` (só ativos) e cai para a placa quando não encontra. Lacuna de especificação (nenhum AC/FA/BDD cobre inativação posterior); registrado como pendência de regra, sem issue.
+- Status: ⚠️ Parcial — estado vazio/vigente e rotas ativas corretos; AC-01 e ônibus inativado são pendências de regra para o PO.
 
 ---
 
@@ -149,8 +156,15 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Sem rodízio: data de início na próxima segunda-feira (07/12/2026) e 4 semanas; um seletor Ida e um Volta por rota ativa (P3 inativa fora).
+- Lista "Selecione o ônibus" traz só V1–V3 (ativos) + "Remover ônibus desta rota"; V4 (inativo) ausente — confere com AC-05/FA-002/BDD.
+- Conflito no mesmo turno (mesmo ônibus em duas rotas): mensagem "O mesmo ônibus não pode ser alocado a mais de uma rota no mesmo turno.", prévia removida e Confirmar Rodízio desabilitado.
+- "Remover ônibus desta rota" limpa o seletor ("Selecionar ônibus") e atualiza a prévia (16 → 12 alocações).
+- Com rodízio vigente, a tela carrega a configuração gravada (testado com configuração distinguível: 14/12/2026, 2 semanas, V3/V1) — não repete o pré-preenchimento automático.
+- ⚠️ Observação: sem rodízio, a tela abre JÁ PREENCHIDA (i-ésimo ônibus ativo por rota, ordem alfabética) e já com a prévia gerada e "Confirmar Rodízio" habilitado — o administrador pode confirmar uma configuração que não escolheu. Nenhum AC/BDD proíbe valor pré-selecionado ("a tela não deve escolher sozinha" existe só na suíte); registrado como pendência de regra para o PO, sem issue.
+- ⚠️ Pendência de regra: ao remover o único ônibus de uma rota/turno, a rota fica sem veículo naquele turno e "Confirmar Rodízio" continua habilitado (nenhum AC/FA/BDD exige bloqueio).
+- 📝 Defeito transversal de front (não específico da HU-020; também em `alocar.tsx`, `distribuicao.tsx`, `embarque.tsx` e `excedentes.tsx`): a seta de voltar usa `router.back()` sem `canGoBack()`/fallback; quando a tela é a primeira entrada da aba (URL direta ou nova aba), a seta fica presa, mostrando em desenvolvimento o aviso em inglês "The action 'GO_BACK' was not handled by any navigator..."; em produção, não faz nada, sem feedback. Classificado junto do UI-010; registrado como transversal, issue opcional fora da HU-020.
+- Status: ⚠️ Parcial — campos, seletores e carregamento da configuração gravada corretos; pré-preenchimento automático e rota sem ônibus são pendências de regra; seta de voltar é defeito transversal (ver UI-010).
 
 ---
 
@@ -177,8 +191,14 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Prévia de 4 semanas (segunda a domingo) e cada item (rota, ônibus, demanda, capacidade) idênticos à resposta de `POST /rodizio-frota/preview` nas três configurações testadas.
+- Semana 1 reflete a escolha do administrador (não é sempre trocada); semanas seguintes alternam sem repetir o ônibus no mesmo turno.
+- Demanda considera o pico diário de qualquer dia da semana com reserva (não só segunda-feira) — correção #567 confirmada na tela.
+- Sair sem confirmar e reabrir não grava nada: `rodizio_frota`/`rodizio_frota_item` inalterados.
+- Resumo "N alocações • M alerta(s) de capacidade" confere com a prévia em todas as variações.
+- ⚠️ Nenhuma informação de quilometragem em nenhum ponto da tela, apesar do texto de introdução prometer "equilibrar a quilometragem percorrida e o desgaste mecânico da frota" — divergência com a decisão do PO/RF-023; o back também não tem esse dado. Registrado como pendência de regra para o PO, sem issue.
+- ⚠️ Observação de UX: a prévia é refeita a cada tecla ao alterar data/semanas, sem debounce/cancelamento — a tela "pisca"; risco de resposta fora de ordem em rede lenta, documentado mas não observado neste teste.
+- Status: ⚠️ Parcial — prévia e persistência corretas; ausência de dado de quilometragem é pendência de regra (RF-023).
 
 ---
 
@@ -204,8 +224,12 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- `2026-02-30` (data civil inexistente): `validarPayload` (`configurar-rodizio.tsx`) só testa o formato `/^\d{4}-\d{2}-\d{2}$/`, não se o dia existe, e deixa a chamada seguir para a API; a API responde 422 com o erro bruto do Pydantic, e `getErrorMessage` (`frontend/src/utils/errorUtils.ts`) exibe `data_inicio: Input should be a valid date or datetime, day value is outside expected range` — texto técnico, em inglês, com o nome técnico do campo. Confirmar Rodízio fica corretamente desabilitado.
+- `23/11/2026` (formato errado): "Informe a data de início no formato AAAA-MM-DD." — correto.
+- ⚠️ Data em semana já passada (`2026-11-23`): aceita sem nenhuma mensagem; prévia gerada normalmente — esperado "mensagem clara" da suíte não atendido; sem AC/FA/BDD cobrindo data no passado, registrado como pendência de regra, sem issue.
+- Semanas `0` e `53`: "A quantidade de semanas deve estar entre 1 e 52." — correto; `1` e `52` aceitos normalmente.
+- `12` digitado dígito a dígito: termina com 12 semanas; duas chamadas 200 na ordem (uma para "1", outra para "12"), sem resposta fora de ordem observada nesta execução — risco de corrida (sem debounce/`AbortController`) documentado, não reproduzido.
+- Status: ❌ Falhou — a própria suíte classifica a mensagem técnica em inglês de `2026-02-30` como falha. Issue [#579](https://github.com/GOUOCE/GOUCE-app/issues/579).
 
 ---
 
@@ -231,8 +255,13 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Com 4 reservas de ida e V2 (3 lugares): o item mostra "Demanda: 4 • Capacidade: 3" com o texto exato "Atenção: O veículo selecionado pode não atender à demanda prevista para esta rota" (FA-001); o resumo conta 1 alerta.
+- Trocado para V1 (5 lugares) ou reduzido para 3 reservas (no limite da capacidade de V2): sem alerta — o gatilho é estritamente acima da capacidade, não no limite.
+- O alerta não bloqueia a confirmação: "Confirmar Rodízio" permanece habilitado com o alerta pendente.
+- Confirmar com o alerta pendente: popup "Confirmar rodízio de frota?" com o texto exato esperado; depois, "Rodízio confirmado" / "Rodízio configurado e aplicado com sucesso" (AC-06); ao voltar, o padrão vigente aparece atualizado.
+- Demanda e capacidade mostradas na tela conferem com a API (assentos + em pé).
+- ⚠️ Observação de UX (não é falha): o popup de confirmação não repete/lembra o alerta de capacidade pendente — o administrador confirma "ciente do risco" só pela linha vermelha da prévia; o FA-001 não exige que o popup repita o alerta.
+- Status: ✅ Passou, com observação de UX (popup não lembra o alerta).
 
 ---
 
@@ -260,8 +289,12 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Cancelar no popup: nada é gravado (banco inalterado).
+- Confirmar: popup "Confirmar rodízio de frota?" com data e número de semanas, e mensagem de sucesso "Rodízio configurado e aplicado com sucesso" (AC-06); dados persistem corretamente, com uma única configuração ativa.
+- ⚠️ Em "Entendido", quando a tela foi aberta sem histórico de navegação (URL direta), o retorno não funciona — mesmo defeito transversal do `GO_BACK` do UI-003/UI-010, não específico do UI-007.
+- Reconfigurar e confirmar um segundo rodízio substitui corretamente o primeiro: novo id ativo com os itens certos, anterior inativado.
+- ❌ Duplo toque no botão "Confirmar Rodízio" do popup gera duas chamadas `POST /rodizio-frota/confirmar` (ambas 200, 107 ms de intervalo) e duas linhas novas em `rodizio_frota` (ids 6 e 7); só uma fica ativa porque o back desativa a anterior a cada confirmação, não porque o front bloqueou o duplo toque. A suíte exige que "Confirmar Rodízio" fique desabilitado enquanto a confirmação está em andamento — não implementado (`AppPopup.tsx` sem `disabled`/`loading`/debounce; `handleConfirmar` sem guarda de reentrância). Efeito colateral: histórico com uma configuração duplicada e sem uso (id 6).
+- Status: ❌ Falhou — duplo toque não bloqueado, conforme previsto pela suíte. Issue [#580](https://github.com/GOUOCE/GOUCE-app/issues/580).
 
 ---
 
@@ -287,8 +320,14 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Mesmo ônibus em duas rotas no mesmo turno: recusado no cliente com a mensagem "O mesmo ônibus não pode ser alocado a mais de uma rota no mesmo turno.", sem prévia nem gravação (AC-08).
+- O mesmo ônibus na ida e na volta da mesma rota é aceito — o conflito é só por turno.
+- Ônibus inativo (V4) não aparece na lista desde a abertura.
+- Ônibus inativado depois de escolhido (V3, com a tela já aberta): a confirmação é recusada com o popup "Erro ao confirmar rodízio" / "Ônibus inexistente ou inativo." (409, reproduzido por HTTP), e nada é gravado — igual ao esperado da FA-002.
+- Sem nenhum ônibus selecionado: "Selecione ao menos um ônibus para o rodízio." e nada gravado.
+- ⚠️ Observação (fora do esperado escrito): depois do erro de ônibus inativo, o seletor e a prévia continuam mostrando o V3 inativo até a tela ser reaberta pelo cartão — `carregar()` só roda na montagem e no "Tentar novamente"; o catch de `handleConfirmar` não recarrega a lista.
+- 📝 A mensagem de erro não informa qual ônibus/placa está inativo.
+- Status: ✅ Passou, com observações (lista/prévia desatualizadas após o erro; mensagem sem a placa).
 
 ---
 
@@ -313,8 +352,11 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- A distribuição diária segue a rotação do rodízio (AC-07): quarta de S1 com P1→V2/P2→V1, S2 com os ônibus alternados, S3 (fora da vigência) sem influência do rodízio — igual à API nas três semanas e ao dia seguinte dentro da mesma semana.
+- Comportamento idêntico entre o build A (`feature/front-hu020`) e o build B (mesclado com a develop).
+- ❌ O cenário literal do AC-15 (HU-016) — vincular manualmente um ônibus diferente do previsto pelo rodízio da semana — é **recusado** em vez de **aceito com alerta**: pela tela, trocar a Rota Centro para V3 (fora do rodízio) gera o popup "Erro na alocação" / "Rota Centro - UFC: o ônibus HIJ7K89 não está cadastrado no rodízio desta semana para o turno ida.", sem nenhum alerta prévio; pela API, até a inversão dos dois ônibus que já pertencem ao próprio rodízio vigente (V1↔V2 entre as rotas) é recusada com `409 DISTRIBUICAO_INVALIDA`. Nada é persistido em nenhum dos dois casos (`alocacao_diaria` vazia); o dia seguinte continua sugerindo o ônibus do rodízio. O alerta `ONIBUS_DIFERENTE_DO_RODIZIO` existe no código, mas só é usado no `preview()`, nunca no `persist()` em modo manual.
+- ⚠️ Pela tela, a inversão entre rotas é também impossível independentemente do bloqueio do back: `alocar.tsx` edita uma rota por vez; `obterOpcoesOnibus` exclui ônibus já em uso por outra rota no snapshot do dia e `montarAlocacoes` reenvia a outra rota com o valor original — não há como montar a troca V1↔V2 mesmo que o back passasse a aceitar.
+- Status: ❌ Falhou — AC-15/HU-016 não é atendido; nenhuma troca manual fora do rodízio da semana é aceita, nem pela tela. Issue [#581](https://github.com/GOUOCE/GOUCE-app/issues/581) (back, com ajuste de front).
 
 ---
 
@@ -341,8 +383,14 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 **Resultado obtido**
 
-- Não executado.
-- Status: ⏳ Pendente.
+- Com a API fora do ar: popup "Erro ao confirmar rodízio" / "Erro de conexão com o servidor. Verifique sua internet ou tente novamente em instantes." ao confirmar; a mesma mensagem substitui a prévia ao trocar as semanas; F5 em Rodízio de Frota mostra o ícone de erro com "Tentar novamente" — sem prévia inventada nem sucesso falso, nada gravado durante a queda.
+- "Tentar novamente" recupera corretamente após religar a API; repetir a confirmação grava uma única configuração nova (RNF-012; conferido no banco).
+- Aluno e representante não veem o cartão Rodízio de Frota nem a aba Logística (RN-006).
+- No build mesclado com a develop (B): URLs diretas das telas do rodízio redirecionam aluno e representante para `/acesso-negado` (403 — "Você não tem permissão para acessar esta área."), mantendo a sessão ao voltar; sem sessão, redireciona para `/login`; a API nega perfis não administradores.
+- ⚠️ No build A, observado uma única vez: o aluno logado minutos antes, ao abrir `/logistica/configurar-rodizio` por URL direta, viu "Sessão inválida ou expirada" (mensagem enganosa — o problema é de permissão, não de sessão), e em seguida `/logistica/rodizio` o levou para `/login`. O código da guarda é idêntico entre os builds; não reproduzido de forma determinística nesta rodada — investigação à parte, sem issue nesta entrega.
+- ⚠️ Sessão expirada depois de mais de 8h sem uso (observado em 01/12/2026, durante o CT-HU020-UI-007, passagem B): o refresh falha (401/403) e a tela mostra só "Não autenticado", sem redirecionar ao login — comportamento determinístico, explicado pelo interceptor de `frontend/src/api/api.ts` (limpa os tokens no refresh falho, mas não navega para `/login`). Defeito transversal, não específico da HU-020.
+- ⚠️ Defeito transversal adicional: a seta de voltar e o "Entendido" de popups usam `router.back()` sem fallback quando a tela é a primeira entrada da aba (mesmo achado do UI-003/UI-007). Registrado como transversal, issue opcional fora da HU-020.
+- Status: ⚠️ Parcial — falha de comunicação, recuperação e acesso por perfil corretos; inconsistência isolada de sessão no build A e defeitos transversais de front registrados sem issue nesta entrega.
 
 ---
 
@@ -363,11 +411,16 @@ Executar na ordem e registrar cada variação. A LLM confere API e banco depois 
 
 | Caso | Defeito | Issue |
 | --- | --- | --- |
-| — | Nenhuma execução realizada. Os riscos de leitura estão no [guia de execução da API](../api/README.md). | — |
+| CT-HU020-UI-005 | Data civil inexistente (`2026-02-30`) passa na validação do cliente (só regex); a tela mostra o 422 cru do servidor, em inglês, com o nome técnico do campo. | [#579](https://github.com/GOUOCE/GOUCE-app/issues/579) |
+| CT-HU020-UI-007 | Duplo toque no botão "Confirmar Rodízio" do popup gera duas chamadas de confirmação; o histórico fica com uma configuração duplicada. | [#580](https://github.com/GOUOCE/GOUCE-app/issues/580) |
+| CT-HU020-UI-009 (retoma CT-HU020-API-010) | Vínculo manual de ônibus diferente do rodízio da semana é recusado com 409 em vez de aceito com alerta (AC-15 da HU-016), inclusive invertendo só os dois ônibus do próprio rodízio vigente; a tela também não permite montar essa inversão entre rotas. | [#581](https://github.com/GOUOCE/GOUCE-app/issues/581) |
 
 ## Observações gerais
 
 - Referências: [requisitos, seção 7.6.5](../../../../../docs/requisitos.md), [BDD HU-020](../../../../../bdd/features/epico-05/HU-020.feature) e o [guia de execução da API](../api/README.md). Mensagens de interface vêm das telas e dos requisitos.
-- A execução é manual por Cauan Ricardo; a LLM prepara a massa e confere API e banco, sem dirigir o navegador ou o aplicativo.
-- A branch `feature/front-hu020` está atrasada em relação à `develop` (por exemplo, a aba Mais, `excedentes.tsx` e `logisticaService.ts` diferem); se o build for outro, registrar o SHA e conferir regressões nessas telas.
-- Nenhum caso foi executado nesta entrega.
+- A execução foi manual por Cauan Ricardo; a LLM preparou a massa e conferiu API e banco, sem dirigir o navegador ou o aplicativo.
+- A branch `feature/front-hu020` está atrasada em relação à `develop` (3 commits tocam telas de logística: `excedentes.tsx`, `distribuicao.tsx`, `alocar.tsx`, `logisticaService.ts`, `editar-perfil.tsx`, `userService.ts`; `mais.tsx` não foi tocado). Por isso o Build B (merge local `11f26d2e`, sem commit/push) foi montado para regressão das telas de logística; o merge foi limpo, sem conflitos. Na execução, o Build B foi usado em parte do CT-HU020-UI-003 (aberto por engano, resultado idêntico ao build A), no CT-HU020-UI-009 (visualização das datas e tentativa de troca) e nos perfis do CT-HU020-UI-010; o CT-HU020-UI-001 foi executado só no build A.
+- Execução em 30/11/2026 (CT-001 a CT-006 e passagens A e C do CT-007) e 01/12/2026 (passagem B do CT-007 e CT-008 a CT-010): **3 ✅, 3 ❌, 4 ⚠️**, 0 🚫, 0 ⏳. Defeitos com issue na tabela acima.
+- Ajustes de massa e limpeza: P3 reativada temporariamente no UI-002 e devolvida a inativa; faculdade do aluno C alterada para IFCE no banco para o UI-009 e revertida para UFC; reservas criadas (ids 1–17) todas canceladas ao final; `rodizio_frota` com 10 configurações de histórico (ids 1–10), nenhuma ativa ao final; limpeza do PC-04 concluída.
+- Pendências de regra registradas para o PO (sem issue, por não haver AC/FA/BDD escrito cobrindo o esperado inferido pela suíte): o que a seção "Rotas ativas" deve mostrar como ônibus vinculado e de onde vem o dado (AC-01, UI-002); o que fazer ao inativar um ônibus do padrão de rodízio vigente (UI-002); o pré-preenchimento automático da configuração e da prévia quando não há rodízio (UI-003); uma rota ativa pode ficar sem ônibus num turno e, ainda assim, ser confirmada (UI-003); data de início no passado é aceita sem aviso (UI-005); a tela não mostra nenhum dado de quilometragem, apesar do texto prometer equilíbrio de quilometragem (UI-004, RF-023); o popup de confirmação não repete o alerta de capacidade pendente (UI-006, UX); demanda chamada de "histórica" no texto do FA-001, mas calculada como pico das reservas conhecidas (UI-006).
+- Defeitos transversais do front, comuns a outras telas de Logística e não específicos da HU-020 (registrados aqui; issue opcional, fora desta entrega): (a) a seta de voltar e o "Entendido" de popups usam `router.back()` sem `canGoBack()`/fallback — ficam presos quando a tela é a primeira entrada da aba (URL direta ou nova aba), em `alocar.tsx`, `distribuicao.tsx`, `embarque.tsx`, `excedentes.tsx`, `rodizio.tsx` e `configurar-rodizio.tsx` (UI-003, UI-007, UI-010); (b) sessão expirada depois de mais de 8h sem uso (observado em 01/12/2026, durante o CT-HU020-UI-007, passagem B): o refresh falha e a tela mostra só "Não autenticado", sem redirecionar ao login — comportamento determinístico, explicado pelo interceptor de `frontend/src/api/api.ts` (limpa os tokens no refresh falho, mas não navega para `/login`); (c) no build A, uma inconsistência isolada e não reproduzida (ver UI-010): o aluno viu "Sessão inválida ou expirada" ao abrir `/logistica/configurar-rodizio` por URL direta e, em seguida, `/logistica/rodizio` o levou para `/login`.

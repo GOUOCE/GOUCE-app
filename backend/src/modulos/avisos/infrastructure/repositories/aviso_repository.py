@@ -1,5 +1,7 @@
 """Persistência e consulta de comunicados do Mural de Avisos (HU-023)."""
 
+from datetime import datetime, timezone
+
 from sqlalchemy.orm import Session
 
 from src.modulos.avisos.infrastructure.services.notificacao_push_service import (
@@ -49,7 +51,7 @@ class AvisoRepository:
 
     def listar(self, titulo: str | None = None) -> list[dict]:
         """Lista os avisos do mais recente para o mais antigo, com busca opcional por título."""
-        query = self.session.query(AvisoORM)
+        query = self.session.query(AvisoORM).filter(AvisoORM.ativo.is_(True))
 
         termo = titulo.strip() if isinstance(titulo, str) else ""
         if termo:
@@ -64,6 +66,71 @@ class AvisoRepository:
             AvisoORM.id.desc(),
         ).all()
         return [self._serializar(aviso) for aviso in avisos]
+
+    def obter_ativo(self, aviso_id: int) -> dict | None:
+        aviso = self._buscar_ativo(aviso_id)
+        return self._serializar(aviso) if aviso else None
+
+    def atualizar(
+        self,
+        aviso_id: int,
+        usuario_id: int,
+        titulo: str | None = None,
+        descricao: str | None = None,
+    ) -> dict | None:
+        """Edita um aviso ativo e audita a alteração; não gera nova notificação (HU-024)."""
+        try:
+            aviso = self._buscar_ativo(aviso_id)
+            if aviso is None:
+                return None
+            anterior = aviso.titulo
+            if titulo is not None:
+                aviso.titulo = titulo.strip()
+            if descricao is not None:
+                aviso.descricao = descricao.strip()
+            aviso.data_atualizacao = datetime.now(timezone.utc)
+            self._registrar_auditoria(
+                usuario_id=usuario_id,
+                acao="EDITAR",
+                aviso_id=aviso.id,
+                valor_anterior=anterior,
+                valor_novo=aviso.titulo,
+            )
+            self.session.commit()
+            self.session.refresh(aviso)
+            return self._serializar(aviso)
+        except Exception:
+            self.session.rollback()
+            raise
+
+    def inativar(self, aviso_id: int, usuario_id: int) -> dict | None:
+        """Soft delete: o aviso fica no banco, inativo, e sai do mural (AC-05)."""
+        try:
+            aviso = self._buscar_ativo(aviso_id)
+            if aviso is None:
+                return None
+            aviso.ativo = False
+            aviso.data_atualizacao = datetime.now(timezone.utc)
+            self._registrar_auditoria(
+                usuario_id=usuario_id,
+                acao="INATIVAR",
+                aviso_id=aviso.id,
+                valor_anterior="ativo",
+                valor_novo="inativo",
+            )
+            self.session.commit()
+            self.session.refresh(aviso)
+            return self._serializar(aviso)
+        except Exception:
+            self.session.rollback()
+            raise
+
+    def _buscar_ativo(self, aviso_id: int) -> AvisoORM | None:
+        return (
+            self.session.query(AvisoORM)
+            .filter(AvisoORM.id == aviso_id, AvisoORM.ativo.is_(True))
+            .first()
+        )
 
     def _registrar_auditoria(
         self,
@@ -93,4 +160,6 @@ class AvisoRepository:
             "conteudo": aviso.descricao,
             "autor_id": aviso.autor_id,
             "data_criacao": aviso.data_criacao,
+            "data_atualizacao": aviso.data_atualizacao,
+            "ativo": bool(aviso.ativo),
         }

@@ -46,7 +46,7 @@ describe('Anexo de arquivos no cadastro e na renovação (#192)', () => {
   for (const metodo of ['register', 'renovarVinculo'] as const) {
     it(`${metodo} na web: envia o File escolhido no seletor (blob:), em vez de perder o campo`, async () => {
       jest.replaceProperty(Platform, 'OS', 'web');
-      const append = jest.spyOn(FormData.prototype, 'append');
+      const append = jest.spyOn(FormData.prototype, 'append') as unknown as jest.Mock;
 
       await userService[metodo]({
         ...base,
@@ -59,7 +59,7 @@ describe('Anexo de arquivos no cadastro e na renovação (#192)', () => {
     it(`${metodo} na web: converte a imagem em data: URI para arquivo quando não há File`, async () => {
       jest.replaceProperty(Platform, 'OS', 'web');
       globalThis.fetch = jest.fn(async () => ({ blob: async () => pdfWeb })) as any;
-      const append = jest.spyOn(FormData.prototype, 'append');
+      const append = jest.spyOn(FormData.prototype, 'append') as unknown as jest.Mock;
 
       await userService[metodo]({
         ...base,
@@ -71,7 +71,7 @@ describe('Anexo de arquivos no cadastro e na renovação (#192)', () => {
 
     it(`${metodo} no celular: continua enviando { uri, name, type }`, async () => {
       jest.replaceProperty(Platform, 'OS', 'android');
-      const append = jest.spyOn(FormData.prototype, 'append') as any;
+      const append = jest.spyOn(FormData.prototype, 'append') as unknown as jest.Mock;
 
       await userService[metodo]({
         ...base,

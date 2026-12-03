@@ -49,6 +49,13 @@
           }
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "color": "#3E5F90",
+          "defaultChannel": "avisos"
+        }
+      ],
       "expo-splash-screen",
       "expo-sharing",
       "expo-font",
